@@ -8,13 +8,33 @@ const protectedPaths=new Set(['/','/app.js','/device.js','/record-validation.js'
 const OLD_ORIGIN='https://expensehub-nikki.nikkipan848.workers.dev';
 const NEW_ORIGIN='https://expensehub.noteshub.tech';
 const security={'Cache-Control':'no-store, private','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Strict-Transport-Security':'max-age=31536000','Permissions-Policy':'camera=(), microphone=(), geolocation=(), payment=()','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self'; manifest-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'"};
+const AUTH_MAX_BODY=32768;
+// Enforce the limit even on chunked HTTP requests without Content-Length.
+async function boundedAuthRequest(request){
+  const length=request.headers.get('content-length');
+  if(length!==null&&(!/^\d+$/.test(length)||Number(length)>AUTH_MAX_BODY))return null;
+  if(!request.body)return request;
+  const reader=request.body.getReader(),parts=[];let size=0;
+  try{
+    while(true){
+      const {value,done}=await reader.read();if(done)break;
+      size+=value.byteLength;
+      if(size>AUTH_MAX_BODY){await reader.cancel();return null}
+      parts.push(value);
+    }
+  }finally{reader.releaseLock()}
+  const body=new Uint8Array(size);let offset=0;
+  for(const part of parts){body.set(part,offset);offset+=part.byteLength}
+  const headers=new Headers(request.headers);headers.delete('content-length');
+  return new Request(request.url,{method:request.method,headers,body});
+}
 const fail=(status,error)=>new Response(JSON.stringify({error}),{status,headers:{...security,'Content-Type':'application/json; charset=utf-8','X-Robots-Tag':'noindex'}});
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function internal(request,id){const headers=new Headers(request.headers);headers.delete('oai-authenticated-user-id');headers.delete('oai-authenticated-user-email');headers.set('oai-authenticated-user-id',id);return new Request(request,{headers})}
 export default {async fetch(request,env,ctx){
   try{
     const url=new URL(request.url);
-    if(!configured(env))return fail(503,'ExpenseHub setup is incomplete. Configure the authentication and database environment first.');
+    if(!env.PUBLIC_ORIGIN)return fail(503,'ExpenseHub setup is incomplete.');
     const origin=new URL(env.PUBLIC_ORIGIN).origin;
     if(url.origin!==origin){
       // Only the known former public host can redirect; never forward API calls, auth tokens or query strings.
@@ -51,10 +71,14 @@ export default {async fetch(request,env,ctx){
       if(url.pathname==='/robots.txt')return new Response((await response.text())+'\nSitemap: '+origin+'/sitemap.xml\n',{status:200,headers});
       return new Response(response.body,{status:response.status,headers});
     }
+    if(!configured(env)){
+      if(url.pathname==='/'&&['GET','HEAD'].includes(request.method))return new Response(null,{status:303,headers:{...security,Location:'/welcome'}});
+      return fail(503,'Account services are temporarily unavailable. Guest mode is still available.');
+    }
     const auth=createAuth(env,ctx);
     if(url.pathname.startsWith('/api/auth/')&&url.pathname.length<=256){
       if(!['GET','POST'].includes(request.method))return fail(405,'Method not allowed');
-      if(request.method==='POST'&&Number(request.headers.get('content-length')||0)>32768)return fail(413,'Request too large');
+      if(request.method==='POST'){request=await boundedAuthRequest(request);if(!request)return fail(413,'Request too large')}
       // The library validates origin, OAuth state, session cookies and rate limits.
       const response=await auth.handler(request);
       const headers=new Headers(response.headers);for(const [k,v] of Object.entries(security))headers.set(k,v);headers.set('X-Robots-Tag','noindex, nofollow');

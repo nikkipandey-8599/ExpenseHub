@@ -21,3 +21,24 @@ const signIn=await platform.fetch(req('/api/auth/sign-in/email',{email,password}
 assert.equal((await platform.fetch(req('/api/auth/sign-out',{}, {Cookie:cookie}),env,ctx)).status,200);
 const ended=await platform.fetch(req('/api/auth/get-session',null,{Cookie:cookie}),env,ctx);assert.equal(await ended.json(),null);
 }finally{await Promise.all(pending);globalThis.fetch=oldFetch;}});
+
+test('auth POST rejects oversized streamed bodies without Content-Length and allows exact bounded requests',async()=>{
+ const env=makeEnv();
+ for(const body of ['x'.repeat(32769),'€'.repeat(11000)]){
+  const stream=new ReadableStream({start(controller){controller.enqueue(new TextEncoder().encode(body));controller.close()}});
+  const r=new Request(origin+'/api/auth/sign-in/email',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:stream,duplex:'half'});
+  assert.equal(r.headers.get('content-length'),null);
+  assert.equal((await platform.fetch(r,env)).status,413);
+ }
+ assert.equal((await platform.fetch(req('/api/auth/sign-in/email',{email:'invalid',password:'invalid'},{'Content-Length':'32769'}),env)).status,413);
+});
+
+test('guest shell and public guides stay available if auth or database configuration is unavailable',async()=>{
+ const env={PUBLIC_ORIGIN:origin};
+ for(const path of ['/welcome','/guest/','/guest/app.js','/sitemap.xml','/privacy']){
+  assert.equal((await platform.fetch(req(path),env)).status,200,path);
+ }
+ assert.equal((await platform.fetch(req('/'),env)).headers.get('Location'),'/welcome');
+ assert.equal((await platform.fetch(req('/api/account'),env)).status,503);
+ assert.equal((await platform.fetch(req('/api/auth/get-session'),env)).status,503);
+});

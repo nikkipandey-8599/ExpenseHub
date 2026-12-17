@@ -53,3 +53,17 @@ test('DM Sans font assets are same-origin binary font responses, available for g
  }
  assert.equal((await get('/guest/fonts/unlisted.woff')).status,404);
 });
+
+
+test('accessible app dialog, keyboard skip target, reduced-motion and honest structured metadata',async()=>{
+ const guest=await (await get('/guest/')).text();
+ const css=await (await get('/guest/style.css')).text();
+ const landing=await (await get('/welcome')).text();
+ assert.match(guest,/class="skip-link" href="#app"/);
+ assert.match(guest,/id="app" tabindex="-1"/);
+ assert.match(guest,/aria-labelledby="modal-title"/);
+ assert.match(css,/prefers-reduced-motion:reduce/);
+ assert.match(landing,/itemtype="https:\/\/schema.org\/WebApplication"/);
+ assert.match(landing,/itemprop="price" content="0"/);
+ assert.doesNotMatch(landing,/aggregateRating/);
+});

@@ -12,7 +12,7 @@ function make({db=new IDBFactory(),clouds=new Map(),account='alice',guest=false}
   const els={},storage={},calls=[];
   const mk=()=>({innerHTML:'',textContent:'',classList:{add(){},remove(){},toggle(){}},setAttribute(){},removeAttribute(){},addEventListener(){},focus(){},dataset:{}});
   let offline=false;
-  const ctx={console,Intl,Date,Math,JSON,Number,String,Array,Set,indexedDB:db,ExpenseHubValidate:validatePayload,localStorage:{getItem:k=>storage[k],setItem:(k,v)=>storage[k]=v,removeItem:k=>delete storage[k]},document:{querySelector:s=>els[s]??(els[s]=mk()),querySelectorAll:()=>[],documentElement:{dataset:guest?{mode:'guest'}:{}},addEventListener(){}},location:{hash:'#overview',assign(v){this.assigned=v}},history:{replaceState(){}},window:{scrollTo(){},addEventListener(){}},navigator:{},crypto:webcrypto,setTimeout:()=>0,clearTimeout(){},fetch:async(url,opts)=>{
+  const ctx={console,TextEncoder,Intl,Date,Math,JSON,Number,String,Array,Set,indexedDB:db,ExpenseHubValidate:validatePayload,localStorage:{getItem:k=>storage[k],setItem:(k,v)=>storage[k]=v,removeItem:k=>delete storage[k]},document:{querySelector:s=>els[s]??(els[s]=mk()),querySelectorAll:()=>[],documentElement:{dataset:guest?{mode:'guest'}:{}},addEventListener(){}},location:{hash:'#overview',assign(v){this.assigned=v}},history:{replaceState(){}},window:{scrollTo(){},addEventListener(){}},navigator:{},crypto:webcrypto,setTimeout:()=>0,clearTimeout(){},fetch:async(url,opts)=>{
     calls.push([url,opts.method||'GET']);
     if(url==='/api/auth/sign-out')return {ok:!offline};
     if(url==='/api/workspace')return {ok:true,json:async()=>({accountKey:account})};
@@ -120,4 +120,11 @@ test('allowance balance label is grounded in recorded income and all expenses',a
  await a.run('data.transactions.push(quickRecord({amount:15,category:"Food & Drinks",method:"UPI"}));update("Saved")');
  assert.equal(a.run('total("income")-total("expense")'),8985);assert.match(a.run('overview()'),/Allowance left/);
  await a.run('data.transactions.push({id:"salary-1",name:"Salary",type:"income",category:"Salary",amount:1000,date:today(),method:"UPI",walletId:"general"});update("Saved")');assert.equal(a.run('balanceContext().label'),'Net balance');
+});
+
+test('oversized cloud writes are blocked locally before network transmission',async()=>{
+ const {run,calls}=make();await run('loadAccount()');
+ const before=calls.length;
+ await assert.rejects(run("cloudCall('PUT',0,{text:'₹'.repeat(180000)})"),/cloud sync limit/);
+ assert.equal(calls.length,before);
 });
