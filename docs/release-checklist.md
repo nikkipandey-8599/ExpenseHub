@@ -1,13 +1,13 @@
-# ExpenseHub v3.1 production release checklist
+# ExpenseHub v3.2 production release checklist
 
 ## Before deploying
 - [ ] In v3.0, sign in to all accounts containing financial records and export JSON backups. Keep backups off GitHub.
-- [ ] Keep existing D1 database UUID in wrangler.toml and existing Worker secrets; v3.1 is schema compatible.
+- [ ] Keep existing D1 database UUID in wrangler.toml and existing Worker secrets; v3.2 is schema compatible.
 - [ ] Run npm ci, npm test, npm run check:bundle, npm audit; investigate reported problems before deployment.
 - [ ] Verify billing plan (Workers Free if you want no metered overage) and usage across the whole Cloudflare account; check D1 per-database and account limits. [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/) · [D1 limits](https://developers.cloudflare.com/d1/platform/limits/) · [Workers limits](https://developers.cloudflare.com/workers/platform/limits/).
 - [ ] Review actual support contact, retention and verification policies; privacy/terms are drafts to be reviewed by the operator. Confirm Google testing/public audience and Resend verified sender. Keep public signups limited until verified.
 
-## Smoke tests on the actual hosted v3.1
+## Smoke tests on the actual hosted v3.2
 - [ ] Signed-out root redirects to /welcome; public landing, sitemap, robots, privacy and terms work. Private dashboard requires sign-in.
 - [ ] Sign up with a new email, verify receipt, sign in, request password reset, sign in using new password, sign out. Test Google OAuth using a permitted Google account.
 - [ ] Two different accounts on the same browser must see only their own records. Check sign-out and back navigation. Use a second browser to test separate device storage and cloud permissions.
@@ -21,6 +21,7 @@
 - [ ] Check support-address rendering on legal pages, retention/deletion intake, and scope of personal information. Full account deletion uses verified support process; clear device or cloud record controls do not delete sign-in. Requests to delete the whole account need operator authorization and removal of financial/authentication records under the applicable retention policy.
 
 ## Custom domain & analytics
+- [ ] Follow the [ExpenseHub domain and SEO launch guide](custom-domain-seo.md) for the chosen hostname, expensehub.noteshub.tech. Check the seven public resource URLs, calculator inputs and reset buttons, canonical tags, ten-URL sitemap, old-host redirects, and login/API noindex headers.
 - [ ] Before changing the domain, back up local records; browser storage is isolated by origin.
 - [ ] Configure custom domain in the Worker dashboard and DNS zone you control. Add OAuth authorized origin and /api/auth/callback/google for new domain; set PUBLIC_ORIGIN to exact HTTPS origin. Avoid using a delegated free subdomain for sensitive financial sign-in unless continued control and Google/Cloudflare eligibility are verified.
 - [ ] Restore exported device data on the new origin, test authentication + synchronization. Verify old origin handling and sitemap. Keep existing domain until migration is confirmed.

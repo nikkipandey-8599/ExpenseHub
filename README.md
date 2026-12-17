@@ -8,15 +8,15 @@
 
 A calm, device-first workspace to track income, expenses, wallets, budgets and goals.
 
-[![Live website](https://img.shields.io/badge/Live%20Website-ExpenseHub-7653A5?style=for-the-badge)](https://expensehub-nikki.nikkipan848.workers.dev/welcome)
-[![Version](https://img.shields.io/badge/Source-v3.1.0-7653A5?style=for-the-badge)](package.json)
+[![Live website](https://img.shields.io/badge/Live%20Website-ExpenseHub-7653A5?style=for-the-badge)](https://expensehub-nikki.nikkipan848.workers.dev/)
+[![Version](https://img.shields.io/badge/Source-v3.2.0-7653A5?style=for-the-badge)](package.json)
 [![Cloudflare](https://img.shields.io/badge/Cloudflare-Workers-F38020?style=for-the-badge&logo=cloudflare)](https://workers.cloudflare.com)
 [![D1](https://img.shields.io/badge/Database-D1-F38020?style=for-the-badge)](https://developers.cloudflare.com/d1/)
 [![Better Auth](https://img.shields.io/badge/Auth-Better%20Auth-242424?style=for-the-badge)](https://better-auth.com)
 [![IndexedDB](https://img.shields.io/badge/Storage-Device%20first-4c9c81?style=for-the-badge)](#storage-and-privacy)
-[![Tests](https://img.shields.io/badge/Tests-38%20passed-4c9c81?style=for-the-badge)](tests)
+[![Tests](https://img.shields.io/badge/Tests-45%20passed-4c9c81?style=for-the-badge)](tests)
 
-**[Open ExpenseHub](https://expensehub-nikki.nikkipan848.workers.dev/) · [Privacy](https://expensehub-nikki.nikkipan848.workers.dev/privacy) · [Terms](https://expensehub-nikki.nikkipan848.workers.dev/terms) · [Release checklist](docs/release-checklist.md)**
+**[Open ExpenseHub (current Worker)](https://expensehub-nikki.nikkipan848.workers.dev/) · [Privacy](https://expensehub-nikki.nikkipan848.workers.dev/privacy) · [Terms](https://expensehub-nikki.nikkipan848.workers.dev/terms) · [Release checklist](docs/release-checklist.md)**
 
 </div>
 
@@ -26,7 +26,7 @@ A calm, device-first workspace to track income, expenses, wallets, budgets and g
 
 ExpenseHub is an independently developed personal finance tracker built for everyday income and expenses, especially Indian rupee (INR) transactions and methods such as UPI, cash and cards. It combines a mixed pastel interface, responsive navigation, light/dark modes and practical financial tools. It does not connect to banks, process payments or move money.
 
-**Release status:** The v3.0 Worker is deployed on the official Cloudflare hostname. v3.1 introduces device-first storage with optional manual cloud sync, a public welcome page, robots.txt and sitemap.xml, revised privacy/terms, and a shared record validator. Complete the [release checklist](docs/release-checklist.md) after pulling and deploying v3.1; source changes alone do not update the live Worker.
+**Release status:** v3.2 extends the device-first release with seven public resources, three local calculators and custom-domain launch support. The target domain is `https://expensehub.noteshub.tech`. Follow the [domain and SEO launch guide](docs/custom-domain-seo.md) and [release checklist](docs/release-checklist.md); the custom domain and live version require operator deployment and verification.
 
 ## Features
 
@@ -46,6 +46,22 @@ ExpenseHub is an independently developed personal finance tracker built for ever
 - Use secure account sign-in with Google or email/password, email verification and password recovery.
 - Install the web app on a supported browser; offline startup/sign-in is not supported. An open workspace can edit device records without a cloud connection.
 - Use the public welcome page, terms and privacy notices. No advertising or third-party analytics tags run inside the application.
+
+## Public tools and SEO
+
+Seven public resources require no sign-in. The budget, savings and subscription calculators run entirely in the browser and do not save or submit inputs.
+
+| Resource | Path on launch domain |
+| --- | --- |
+| Expense tracker for India | `/expense-tracker-india` |
+| Monthly budget planner | `/monthly-budget-planner` |
+| Personal finance tracker | `/personal-finance-tracker` |
+| UPI expense tracker | `/upi-expense-tracker` |
+| Savings goal calculator | `/savings-goal-calculator` |
+| Subscription tracker | `/subscription-tracker` |
+| Student expense tracker | `/student-expense-tracker` |
+
+Public HTML includes per-page titles, descriptions, sharing metadata, canonical links, internal navigation, and a dynamic ten-URL sitemap. The private dashboard and account APIs are excluded. See the [custom domain and Search Console guide](docs/custom-domain-seo.md). Indexing and rankings are not guaranteed.
 
 ## Storage and privacy
 
@@ -117,7 +133,7 @@ npm run db:remote
 npm run deploy
 ```
 
-For an **existing ExpenseHub deployment**, keep the configured database UUID and existing Worker secrets; v3.1 does not add a database migration. Export a JSON backup before deploying the upgrade.
+For an **existing ExpenseHub deployment**, keep the configured database UUID and existing Worker secrets; v3.2 does not add a database migration. Export a JSON backup before deploying the upgrade.
 
 ### 3. Authentication and email
 
@@ -173,9 +189,9 @@ If you modified `wrangler.toml` locally, keep your database UUID when pulling. R
 
 ### 6. Custom domain and analytics
 
-Add a custom domain in the Worker Domains section in Cloudflare; verify it is on a zone you control. Before changing `PUBLIC_ORIGIN`, export local records: IndexedDB does not follow to a different origin. Update Google authorized origins/callback, host, canonical URLs and search tools. Sign in on the new host and restore the backup. Existing account cloud copies are available after authenticated access to the same D1 database. Do not delete the old domain before backing up.
+The chosen target is `expensehub.noteshub.tech`. Follow the [step-by-step launch guide](docs/custom-domain-seo.md) for Cloudflare, Google OAuth and Search Console. Add a custom domain in the Worker Domains section in Cloudflare; verify it is on a zone you control. Before changing `PUBLIC_ORIGIN`, export local records: IndexedDB does not follow to a different origin. Update Google authorized origins/callback, host, canonical URLs and search tools. Sign in on the new host and restore the backup. Existing account cloud copies are available after authenticated access to the same D1 database. Do not delete the old domain before backing up.
 
-Use Cloudflare's built-in Worker and D1 metrics for operational monitoring. The app intentionally contains no third-party analytics SDK on the financial origin. If using Google Analytics, keep its tracking script on a separate public marketing origin, configure consent and disable collection of personal/financial data. An analytics property or Search Console entry alone does not install tracking. The public `/welcome` page, dynamic `/sitemap.xml` and `/robots.txt` are available in v3.1.
+Use Cloudflare's built-in Worker and D1 metrics for operational monitoring. The app intentionally contains no third-party analytics SDK on the financial origin. If using Google Analytics, keep its tracking script on a separate public marketing origin, configure consent and disable collection of personal/financial data. An analytics property or Search Console entry alone does not install tracking. The public `/welcome` page, dynamic `/sitemap.xml` and `/robots.txt` are available in v3.2.
 
 ---
 
@@ -184,19 +200,19 @@ Use Cloudflare's built-in Worker and D1 metrics for operational monitoring. The 
 ```text
 ExpenseHub/
 ├── web/                 # Dashboard, welcome, legal, styles, device storage
-├── shared/              # Shared record validation
+├── shared/              # Shared record validation and public resource content
 ├── worker/              # Request handling, authentication, account API
 ├── migrations/          # D1 account and authentication schemas
 ├── scripts/             # Worker build
-├── tests/               # Frontend, security, features and authentication
-├── docs/                # Production release checklist
+├── tests/               # Frontend, security, features, authentication and SEO
+├── docs/                # Production checklist and domain/SEO instructions
 ├── wrangler.toml        # Worker & D1 binding
 └── package.json
 ```
 
 ## Security and limitations
 
-Release verification (17 December 2026): **38/38 automated tests passed**, Worker dry-run bundle succeeded, and the production dependency audit reported zero vulnerabilities. A real-browser smoke test could not run in the build environment because the Chromium executable was unavailable. Follow the release checklist on the actual deployed app.
+Release verification (17 December 2026): **45/45 automated tests passed**, Worker dry-run bundle succeeded, and the production dependency audit reported zero vulnerabilities. A real-browser smoke test could not run in the build environment because the Chromium executable was unavailable. Follow the release checklist on the actual deployed app.
 
 - Server-side session verification, origin validation, parameterized queries, per-account cloud records and revision checks.
 - Password hashing, email verification, secure session cookies, logout and rate limiting.
