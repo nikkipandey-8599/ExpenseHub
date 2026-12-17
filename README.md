@@ -1,83 +1,228 @@
-# ExpenseHub 3.0 — Cloudflare Workers + D1
+<div align="center">
 
-Personal finance tracker by Nikki Pandey. Independent self-hosted edition; it does not depend on ChatGPT Sites authentication or storage. The app uses vanilla HTML/CSS/JS, Cloudflare Workers + D1, Better Auth, Google OAuth, and Resend for password verification/reset emails.
+<img src="web/icon-512.png" width="96" alt="ExpenseHub logo">
+
+# ExpenseHub
+
+### Personal finance, organized.
+
+A calm, device-first workspace to track income, expenses, wallets, budgets and goals.
+
+[![Live website](https://img.shields.io/badge/Live%20Website-ExpenseHub-7653A5?style=for-the-badge)](https://expensehub-nikki.nikkipan848.workers.dev/welcome)
+[![Version](https://img.shields.io/badge/Source-v3.1.0-7653A5?style=for-the-badge)](package.json)
+[![Cloudflare](https://img.shields.io/badge/Cloudflare-Workers-F38020?style=for-the-badge&logo=cloudflare)](https://workers.cloudflare.com)
+[![D1](https://img.shields.io/badge/Database-D1-F38020?style=for-the-badge)](https://developers.cloudflare.com/d1/)
+[![Better Auth](https://img.shields.io/badge/Auth-Better%20Auth-242424?style=for-the-badge)](https://better-auth.com)
+[![IndexedDB](https://img.shields.io/badge/Storage-Device%20first-4c9c81?style=for-the-badge)](#storage-and-privacy)
+[![Tests](https://img.shields.io/badge/Tests-38%20passed-4c9c81?style=for-the-badge)](tests)
+
+**[Open ExpenseHub](https://expensehub-nikki.nikkipan848.workers.dev/) · [Privacy](https://expensehub-nikki.nikkipan848.workers.dev/privacy) · [Terms](https://expensehub-nikki.nikkipan848.workers.dev/terms) · [Release checklist](docs/release-checklist.md)**
+
+</div>
+
+---
+
+## What is ExpenseHub?
+
+ExpenseHub is an independently developed personal finance tracker built for everyday income and expenses, especially Indian rupee (INR) transactions and methods such as UPI, cash and cards. It combines a mixed pastel interface, responsive navigation, light/dark modes and practical financial tools. It does not connect to banks, process payments or move money.
+
+**Release status:** The v3.0 Worker is deployed on the official Cloudflare hostname. v3.1 introduces device-first storage with optional manual cloud sync, a public welcome page, robots.txt and sitemap.xml, revised privacy/terms, and a shared record validator. Complete the [release checklist](docs/release-checklist.md) after pulling and deploying v3.1; source changes alone do not update the live Worker.
 
 ## Features
-- Income/expenses, monthly/category budgets, categories, notes, payment methods and reports
-- Multiple wallets with opening balances; transfers are neither income nor expenses
-- Savings goals with manual progress updates
-- Recurring weekly/monthly/yearly records: record due schedules manually (not automatic payments or reminders)
-- ExpenseHub-format CSV import/export; JSON backup/restore; duplicate imports may add duplicate records
-- Responsive mixed pastel dashboard, original logo, light/dark theme and accessible controls
-- Privacy policy and terms, with configured support address
-- Google and email/password authentication, required email verification, password reset, session sign-out; per-user records
 
-## Deploy to your Cloudflare account
+| Track | Plan | Stay in control |
+| --- | --- | --- |
+| Income and expenses | Monthly category budgets | Device-first storage |
+| Multiple wallets and transfers | Savings goals | Optional manual cloud synchronization |
+| Payment-method breakdown | Recurring schedules | JSON backup and restore |
+| Six-month cash flow | Monthly spending insights | CSV import/export |
+| Search and category filters | Income remaining | Clear device/cloud records separately |
 
-### 1. Prepare the project
-Install Node.js 24 LTS and open this extracted folder in VS Code. Run:
-```powershell
+- Create, edit, delete, filter and export records in Indian rupees.
+- Track wallet opening balances and transfers without counting transfers as expenses or income.
+- Record due recurring schedules **when you pay or receive them**; they do not automatically charge or send notifications.
+- Create savings goals with manual progress updates.
+- Import ExpenseHub-format CSV records, with confirmation. Imports may contain duplicates.
+- Use secure account sign-in with Google or email/password, email verification and password recovery.
+- Install the web app on a supported browser; offline startup/sign-in is not supported. An open workspace can edit device records without a cloud connection.
+- Use the public welcome page, terms and privacy notices. No advertising or third-party analytics tags run inside the application.
+
+## Storage and privacy
+
+**Your financial records are stored on your device by default.** The browser uses IndexedDB and separates records by verified account. Sign-in, session and password information still reside in Cloudflare D1. Existing cloud records are downloaded once when an account first opens v3.1 on a device, and are not deleted or overwritten automatically.
+
+Cloud sync is **off by default** and manual, not background synchronization. In Settings, enable it and select Sync now to upload local changes or retrieve cloud changes. Revision checks reject conflicting updates, including changes from other tabs. When both copies changed, export a backup and explicitly choose which copy to retain. Disable sync to stop using it, or separately clear the active cloud financial copy. Clearing local records does not erase cloud copies or records on other devices.
+
+Device storage is origin-specific and not application-encrypted. Browsers can remove stored data; private windows, switching domains, clearing site data or losing your device can make a local copy inaccessible. Back up regularly. Sign-out leaves records stored on the device; a privileged device user may inspect browser storage. Cloud data is not end-to-end encrypted. Full account deletion is currently handled through the operator's support email, not by the Clear device records button.
+
+## Technology stack
+
+| Area | Technology |
+| --- | --- |
+| Frontend | HTML, CSS, JavaScript |
+| Runtime | Cloudflare Workers |
+| On-device financial record storage | IndexedDB |
+| Authentication / optional cloud storage | Cloudflare D1 |
+| Authentication | Better Auth, Google OAuth |
+| Email verification / recovery | Resend |
+| Backend validation | Shared record validator, parameterized queries and revisions |
+| Build and deployment | Node.js, Wrangler |
+| Testing | Node.js test runner, SQLite fixtures, fake-indexeddb |
+| Public pages | Static HTML, sitemap and robots.txt |
+
+## How it works
+
+```mermaid
+flowchart TD
+    A[Browser / installed web app] --> B[Cloudflare Worker]
+    B --> C[Better Auth and Google or password sign-in]
+    C --> D[D1 authentication tables]
+    A --> E[IndexedDB device records]
+    E --> F[Explicit opt-in manual cloud sync]
+    F --> B
+    B --> G[D1 account-scoped financial copy]
+    E --> H[JSON backup or CSV export]
+```
+
+The Worker validates session identity and controls database access; the browser does not choose a cloud record owner. The same financial-record validator runs on device saves and cloud writes. Device versions and cloud revisions guard against silent stale writes.
+
+---
+
+## Getting started
+
+### 1. Clone and install
+
+Install Node.js 24 LTS.
+
+```bash
+git clone https://github.com/nikkipandey-8599/ExpenseHub.git
+cd ExpenseHub
 npm ci
 npm test
 npm run check:bundle
+```
+
+### 2. Configure Cloudflare D1 (new installation only)
+
+```bash
 npx wrangler login
 npx wrangler whoami
-```
-Wrangler opens its official browser authentication. Select the intended Cloudflare account. Never share account tokens, passwords or OAuth secrets. This package uses the Worker name `expensehub-nikki` by default; check your dashboard and change this name in `wrangler.toml` if you already have a Worker with that name. Choose a new Worker and D1 database rather than replacing unrelated services.
-
-### 2. Create and migrate the D1 database
-```powershell
 npx wrangler d1 create expensehub-db
 ```
-Use a unique name if it already exists. In `wrangler.toml`, replace the placeholder database UUID with the new one; update `database_name` if you chose another name. Keep the binding `DB`.
-```powershell
+
+Set the returned database UUID in `wrangler.toml`. Keep the binding named `DB`. Choose a unique Worker and database name for independent installations. Never overwrite unrelated Workers or reset an existing database.
+
+```bash
 npm run db:remote
 npm run deploy
 ```
-The first deploy returns the actual HTTPS workers.dev URL. If prompted, configure your workers.dev subdomain in Cloudflare and confirm the correct account. The server deliberately returns 503 until auth configuration is complete. No financial data is accessible during setup.
 
-### 3. Configure Google OAuth and verification emails
-1. Go to Google Cloud Console, select/create a project, configure Google Auth Platform branding, audience and consent screen. For testing, add your own Google address as a test user. Create a **Web application** OAuth client.
-2. Add your exact deployed HTTPS origin as an authorized JavaScript origin and add this authorized redirect URI: `https://YOUR-ACTUAL-WORKER-HOST/api/auth/callback/google`. For eventual public use, configure Google's production consent settings and satisfy any verification requirements; this may require a custom verified domain.
-3. Use Resend to verify a domain you control and create a sending API key. Configure an email sender on that verified domain, e.g. `ExpenseHub <auth@your-domain>`. You can use a custom subdomain of a domain you control; follow Resend's DNS verification. A genuine monitored support email is needed for privacy/data requests. Resend's restricted test sender cannot send arbitrary users' verification emails.
-4. Generate your authentication secret locally:
-```powershell
-node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+For an **existing ExpenseHub deployment**, keep the configured database UUID and existing Worker secrets; v3.1 does not add a database migration. Export a JSON backup before deploying the upgrade.
+
+### 3. Authentication and email
+
+Set up an external Google OAuth web client in [Google Auth Platform](https://console.cloud.google.com/auth/overview). Configure the exact deployed HTTPS origin and callback: `https://your-worker-host/api/auth/callback/google`. Add your Google test account; review test vs production audience requirements before public launch.
+
+Create a dedicated sending-only [Resend](https://resend.com) API key and verify your sender domain. Restricted test senders cannot email arbitrary users.
+
+| Worker secret | Purpose |
+| --- | --- |
+| `PUBLIC_ORIGIN` | Exact HTTPS app origin, no path |
+| `BETTER_AUTH_SECRET` | Random authentication signing secret |
+| `GOOGLE_CLIENT_ID` | OAuth web client ID |
+| `GOOGLE_CLIENT_SECRET` | OAuth web client secret |
+| `RESEND_API_KEY` | Resend sending-only API key |
+| `EMAIL_FROM` | Sender on verified domain |
+| `SUPPORT_EMAIL` | Actual monitored email displayed on legal notices |
+
+Set each using `npx wrangler secret put SECRET_NAME` and enter the value when requested. Generate and set a new auth secret without displaying it:
+
+```bash
+node -e "process.stdout.write(require('crypto').randomBytes(32).toString('hex'))" | npx wrangler secret put BETTER_AUTH_SECRET
 ```
-Do not use a placeholder secret, send any secrets to chat or commit them to Git. Store values by running each command and entering its value at Wrangler's interactive prompt:
-```powershell
-npx wrangler secret put PUBLIC_ORIGIN
-npx wrangler secret put BETTER_AUTH_SECRET
-npx wrangler secret put GOOGLE_CLIENT_ID
-npx wrangler secret put GOOGLE_CLIENT_SECRET
-npx wrangler secret put RESEND_API_KEY
-npx wrangler secret put EMAIL_FROM
-npx wrangler secret put SUPPORT_EMAIL
-```
-`PUBLIC_ORIGIN` is the exact HTTPS origin (no path), e.g. your own workers.dev URL. `EMAIL_FROM` is the verified sender; `SUPPORT_EMAIL` is your actual monitored address. Use the same origin in Google OAuth. To switch to a custom domain later, update it in Cloudflare, this secret and Google OAuth settings. Do not expose preview URLs as alternate origins.
-```powershell
+
+Keep the existing secret when upgrading a deployed instance. Never commit passwords, secret values, OAuth credentials or financial exports to GitHub.
+
+```bash
+npx wrangler secret list
 npm run deploy
 ```
 
-### 4. Post-deploy checks
-- Confirm unregistered visitors see login and GET /api/account returns 401.
-- Test email signup, email receipt, verification, sign-in, password reset and sign-out. Verify delivery and sender domain.
-- Test Continue with Google using a test account. Google sign-in redirects through the registered callback; cross-provider email account linking is deliberately disabled.
-- Create two test accounts; confirm they cannot view or modify one another's transactions, wallets, goals or other records. Log out and verify the dashboard/API is inaccessible.
-- Test imports, transfers, reports and mobile navigation. Verify Terms and Privacy show your actual support address and practices.
-- For existing private ChatGPT-hosted records, export a JSON backup in Settings, then sign into the new deployment and restore it there. Your old records are not migrated automatically.
-- Review Cloudflare usage, D1 storage/quotas, Resend limits, and Google OAuth requirements before opening public signups. This app does not require bank-sync or paid AI services; hosting/email provider quotas and billing still apply. Do not enable billing or buy a domain unless you choose to.
-- Public registration is enabled; keep a test/audience restriction until launch. Review legal notices for your operator identity, contact, retention/deletion processes and applicable laws. The provided documents are drafts, not a legal compliance certification. To remove a whole account, implement/perform a verified deletion workflow that also removes its account_records row before deletion; currently users can clear their own financial records, and whole account deletion is handled through support.
+Incomplete authentication configuration results in a deliberate setup error rather than exposing the private dashboard.
 
-## Local development
-Copy .dev.vars.example to .dev.vars; set real development credentials and PUBLIC_ORIGIN=http://localhost:8787. Add Google's localhost callback for local OAuth; never use production D1 in development. 
-```powershell
+### 4. Local development
+
+Copy `.dev.vars.example` to `.dev.vars`; configure local credentials and `PUBLIC_ORIGIN=http://localhost:8787`. Add a local Google callback if needed. Never use production D1 for development.
+
+```bash
 npm run db:local
 npm run dev
 ```
-Open the localhost URL. The example values are placeholders, never production configuration.
 
-## Tests and security
-Run `npm test` (30 automated tests at release). Tests cover validation, cross-origin rejection, parameterized ownership and per-user data isolation, stale-write protection, escaped HTML/CSV, fake platform headers, email registration and verification, hashed passwords, secure session cookies and logout using SQLite test fixtures and mocked email. Local D1 migration and dry-run Worker bundling are also supported. Real Google OAuth and real Resend email delivery need your credentials and must be tested on the deployment. These checks are not a third-party penetration test; data is not end-to-end encrypted. Regularly update dependencies and run npm audit, review auth provider configuration and monitor usage.
+### 5. Production upgrade (existing installation)
 
-Release verification: 30/30 automated tests passed; both schema migrations succeeded in local D1; Wrangler dry-run bundled the Worker. A full local HTTP Worker test could not run in the build environment because network interface enumeration was blocked. Complete the deployment smoke checks above before storing real financial data.
+```bash
+git pull origin main
+npm ci
+npm test
+npm run check:bundle
+npm run deploy
+```
+
+If you modified `wrangler.toml` locally, keep your database UUID when pulling. Review the [production checklist](docs/release-checklist.md) before promoting the site.
+
+### 6. Custom domain and analytics
+
+Add a custom domain in the Worker Domains section in Cloudflare; verify it is on a zone you control. Before changing `PUBLIC_ORIGIN`, export local records: IndexedDB does not follow to a different origin. Update Google authorized origins/callback, host, canonical URLs and search tools. Sign in on the new host and restore the backup. Existing account cloud copies are available after authenticated access to the same D1 database. Do not delete the old domain before backing up.
+
+Use Cloudflare's built-in Worker and D1 metrics for operational monitoring. The app intentionally contains no third-party analytics SDK on the financial origin. If using Google Analytics, keep its tracking script on a separate public marketing origin, configure consent and disable collection of personal/financial data. An analytics property or Search Console entry alone does not install tracking. The public `/welcome` page, dynamic `/sitemap.xml` and `/robots.txt` are available in v3.1.
+
+---
+
+## Repository structure
+
+```text
+ExpenseHub/
+├── web/                 # Dashboard, welcome, legal, styles, device storage
+├── shared/              # Shared record validation
+├── worker/              # Request handling, authentication, account API
+├── migrations/          # D1 account and authentication schemas
+├── scripts/             # Worker build
+├── tests/               # Frontend, security, features and authentication
+├── docs/                # Production release checklist
+├── wrangler.toml        # Worker & D1 binding
+└── package.json
+```
+
+## Security and limitations
+
+Release verification (17 December 2026): **38/38 automated tests passed**, Worker dry-run bundle succeeded, and the production dependency audit reported zero vulnerabilities. A real-browser smoke test could not run in the build environment because the Chromium executable was unavailable. Follow the release checklist on the actual deployed app.
+
+- Server-side session verification, origin validation, parameterized queries, per-account cloud records and revision checks.
+- Password hashing, email verification, secure session cookies, logout and rate limiting.
+- Shared device/cloud payload validation, CSV formula neutralization and escaped transaction content.
+- Local persistence tests run against simulated IndexedDB. The automated checks are not an independent penetration test; production Google OAuth/Resend delivery, browser/device behavior, cookie isolation, and billing must be verified.
+- Browser storage and exports are not guaranteed permanent or encrypted; no bank synchronization, background cloud merge, automatic bill payment, or full offline app launch is included.
+- Read the Privacy Policy and Terms; review and confirm their operator information and policies before accepting public users.
+
+## Contributing
+
+Report bugs and suggest improvements through [GitHub Issues](https://github.com/nikkipandey-8599/ExpenseHub/issues). Never include real financial records or credentials in an issue. Please discuss major changes before submitting a pull request.
+
+## Built by
+
+**Nikki Pandey** · [GitHub](https://github.com/nikkipandey-8599)
+
+Also building [NotesHub](https://noteshub.tech) and [ExamBrain](https://exambrain.me).
+
+Copyright © 2026 Nikki Pandey / ExpenseHub. Third-party packages retain their own licenses. No open-source license has yet been specified for the original ExpenseHub code; public visibility does not grant reuse rights.
+
+---
+
+<div align="center">
+
+**Small steps add up.**
+
+[![GitHub stars](https://img.shields.io/github/stars/nikkipandey-8599/ExpenseHub?style=social)](https://github.com/nikkipandey-8599/ExpenseHub)
+
+</div>
