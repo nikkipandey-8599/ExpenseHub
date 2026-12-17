@@ -2,7 +2,7 @@ import core from '../dist/server/index.js';
 import {configured,createAuth} from './auth.js';
 import {GUIDE_PATHS,INDEXABLE_PATHS} from '../shared/public-pages.js';
 const guestPaths=new Set(['/guest/','/guest/app.js','/guest/device.js','/guest/record-validation.js','/guest/style.css','/guest/icon.png','/guest/icon-512.png','/guest/manifest.json','/guest/sw.js']);
-const publicPaths=new Set(['/login','/reset-password','/auth-client.js','/style.css','/icon.png','/icon-512.png','/manifest.json','/sw.js','/privacy','/terms','/welcome','/robots.txt','/public-tools.js',...GUIDE_PATHS,...guestPaths]);
+const publicPaths=new Set(['/login','/reset-password','/auth-client.js','/style.css','/icon.png','/icon-512.png','/manifest.json','/sw.js','/privacy','/terms','/welcome','/reviews','/review-client.js','/robots.txt','/public-tools.js',...GUIDE_PATHS,...guestPaths]);
 const indexable=new Set(INDEXABLE_PATHS);
 const protectedPaths=new Set(['/','/app.js','/device.js','/record-validation.js','/api/account','/api/workspace']);
 const OLD_ORIGIN='https://expensehub-nikki.nikkipan848.workers.dev';
@@ -30,8 +30,13 @@ export default {async fetch(request,env,ctx){
     if(publicPaths.has(url.pathname)&&['GET','HEAD'].includes(request.method)){
       const response=await core.fetch(internal(request,'internal-public-assets'),env);
       const headers=new Headers(response.headers);
-      if(['/login','/reset-password','/guest/'].includes(url.pathname))headers.set('X-Robots-Tag','noindex, nofollow');
+      if(['/login','/reset-password','/guest/','/reviews'].includes(url.pathname))headers.set('X-Robots-Tag','noindex, nofollow');
       if(request.method==='HEAD'||!response.ok)return new Response(response.body,{status:response.status,headers});
+      if(url.pathname==='/reviews'){
+        const contact=String(env.SUPPORT_EMAIL||'');
+        const value=/^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(contact)?esc(contact):'';
+        return new Response((await response.text()).replace('<!--REVIEW_EMAIL-->',()=>value),{status:200,headers});
+      }
       if(indexable.has(url.pathname)){
         let html=await response.text();
         const canonical=esc(origin+url.pathname);

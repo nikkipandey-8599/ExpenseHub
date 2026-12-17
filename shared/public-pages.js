@@ -101,7 +101,11 @@ export const INDEXABLE_PATHS=Object.freeze(['/welcome',...GUIDE_PATHS,'/privacy'
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const logo='<a class="brand" href="/welcome"><img class="brand-mark" src="/icon.png" width="42" height="42" alt="">Expense<span>Hub</span><i>.</i></a>';
 const linkCards=paths=>paths.map(path=>{const p=pages.find(g=>g.path===path);return '<a class="panel guide-card" href="'+p.path+'"><h3>'+esc(p.short)+'</h3><p>'+esc(p.description)+'</p><span class="guide-arrow" aria-hidden="true">Explore →</span></a>'}).join('');
-export const guideDirectory=()=>'<section class="guide-directory" id="tools"><div class="guide-section-head"><h2>Explore free tools and guides</h2><p>Plan a budget, calculate a savings target or learn how to track everyday spending.</p></div><div class="guide-grid">'+linkCards(GUIDE_PATHS)+'</div></section>';
+export const guideDirectory=()=>{
+ const tools=[['/monthly-budget-planner','Monthly budget planner','Balance income, expenses and planned savings.','lav'],['/savings-goal-calculator','Savings goal calculator','Find the monthly amount for your next target.','mint'],['/subscription-tracker','Subscription calculator','Estimate monthly and annual recurring costs.','pink']];
+ const guides=pages.filter(p=>!p.tool);
+ return '<section class="guide-directory" id="tools"><div class="guide-section-head"><h2>Tools for everyday money</h2><p>Try a calculation without opening an account.</p></div><div class="quick-tools">'+tools.map(([path,title,desc,color])=>'<a class="tool-card '+color+'" href="'+path+'"><h3>'+esc(title)+'</h3><p>'+esc(desc)+'</p><span>Calculate →</span></a>').join('')+'</div><div class="reading-links"><h3>Learn about expense tracking</h3><ul>'+guides.map(p=>'<li><a href="'+p.path+'">'+esc(p.short)+' <span aria-hidden="true">→</span></a></li>').join('')+'</ul></div></section>';
+};
 const input=(id,name,max=100000000,step='0.01')=>'<label class="form-label" for="'+id+'">'+esc(name)+'<input id="'+id+'" class="field" type="number" inputmode="'+(step==='1'?'numeric':'decimal')+'" min="'+(step==='1'?1:0)+'" max="'+max+'" step="'+step+'" placeholder="0" autocomplete="off"></label>';
 const fields={
  budget: [input('income','Monthly income (₹)'),input('essentials','Essential costs (₹)'),input('other','Other spending (₹)'),input('savings','Planned savings (₹)')],

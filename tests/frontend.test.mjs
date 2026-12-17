@@ -10,7 +10,7 @@ const deviceSource=readFileSync(new URL('../web/device.js',import.meta.url),'utf
 const sampleRecord={id:'existing-1',name:'Existing expense',amount:18,type:'expense',category:'Other',method:'Cash',date:'2026-12-16'};
 function make({db=new IDBFactory(),clouds=new Map(),account='alice',guest=false}={}){
   const els={},storage={},calls=[];
-  const mk=()=>({innerHTML:'',textContent:'',classList:{add(){},remove(){},toggle(){}},setAttribute(){},removeAttribute(){},addEventListener(){},dataset:{}});
+  const mk=()=>({innerHTML:'',textContent:'',classList:{add(){},remove(){},toggle(){}},setAttribute(){},removeAttribute(){},addEventListener(){},focus(){},dataset:{}});
   let offline=false;
   const ctx={console,Intl,Date,Math,JSON,Number,String,Array,Set,indexedDB:db,ExpenseHubValidate:validatePayload,localStorage:{getItem:k=>storage[k],setItem:(k,v)=>storage[k]=v,removeItem:k=>delete storage[k]},document:{querySelector:s=>els[s]??(els[s]=mk()),querySelectorAll:()=>[],documentElement:{dataset:guest?{mode:'guest'}:{}},addEventListener(){}},location:{hash:'#overview',assign(v){this.assigned=v}},history:{replaceState(){}},window:{scrollTo(){},addEventListener(){}},navigator:{},crypto:webcrypto,setTimeout:()=>0,clearTimeout(){},fetch:async(url,opts)=>{
     calls.push([url,opts.method||'GET']);
@@ -100,4 +100,24 @@ test('successful sign-out clears visible account state before navigation while p
  const a=make();await a.run('loadAccount()');a.run('demo()');await settled(a.run);
  await a.run('signOut()');assert.equal(a.run('ready'),false);assert.equal(a.run('accountKey'),'');assert.equal(a.run('data.transactions.length'),0);assert.equal(a.run('location.assigned'),'/login');
  assert.equal((await a.run('ExpenseHubDevice.load("alice")')).data.transactions.length,9);
+});
+
+test('overview quick entry uses current workspace defaults and saves keyboard-friendly input without cloud access',async()=>{
+ const a=make({guest:true});await a.run('loadAccount()');
+ assert.match(a.run('overview()'),/quick-amount-inline/);assert.match(a.run('overview()'),/Save expense/);assert.match(a.run('overview()'),/More details \/ income/);
+ a.run('document.querySelector("#quick-amount-inline").value="15";document.querySelector("#quick-category-inline").value="Food & Drinks";document.querySelector("#quick-method-inline").value="UPI";document.querySelector("#quick-wallet-inline").value="general"');
+ await a.run('saveQuickInline()');assert.equal(a.run('data.transactions[0].amount'),15);assert.equal(a.run('data.transactions[0].category'),'Food & Drinks');assert.equal(a.run('data.transactions[0].method'),'UPI');assert.equal(a.calls.length,0);
+ assert.equal(a.run('quickDefaults().method'),'UPI');
+});
+test('inline quick entry preserves the draft if IndexedDB rejects save',async()=>{
+ const a=make({guest:true});await a.run('loadAccount()');a.run('document.querySelector("#quick-amount-inline").value="40";document.querySelector("#quick-category-inline").value="Transport";document.querySelector("#quick-method-inline").value="Cash";document.querySelector("#quick-wallet-inline").value="general";ExpenseHubDevice.save=async()=>{throw Error("quota exceeded")}');
+ await a.run('saveQuickInline()');assert.equal(a.run('data.transactions.length'),0);assert.equal(a.run('document.querySelector("#quick-amount-inline").value'),'40');assert.match(a.els['#toast'].textContent,/quota exceeded/);
+});
+test('allowance balance label is grounded in recorded income and all expenses',async()=>{
+ const a=make({guest:true});await a.run('loadAccount()');assert.equal(a.run('balanceContext().label'),'Net balance');
+ await a.run('data.transactions.push({id:"allowance-1",name:"Allowance",type:"income",category:"Allowance",amount:9000,date:today(),method:"UPI",walletId:"general"});update("Saved")');
+ assert.equal(a.run('balanceContext().label'),'Allowance left');assert.equal(a.run('total("income")-total("expense")'),9000);
+ await a.run('data.transactions.push(quickRecord({amount:15,category:"Food & Drinks",method:"UPI"}));update("Saved")');
+ assert.equal(a.run('total("income")-total("expense")'),8985);assert.match(a.run('overview()'),/Allowance left/);
+ await a.run('data.transactions.push({id:"salary-1",name:"Salary",type:"income",category:"Salary",amount:1000,date:today(),method:"UPI",walletId:"general"});update("Saved")');assert.equal(a.run('balanceContext().label'),'Net balance');
 });

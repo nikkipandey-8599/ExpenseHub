@@ -9,12 +9,12 @@
 A calm, device-first expense tracker with no-account guest access, independent workspaces, budgets and goals.
 
 [![Live website](https://img.shields.io/badge/Live%20Website-ExpenseHub-7653A5?style=for-the-badge)](https://expensehub.noteshub.tech/)
-[![Version](https://img.shields.io/badge/Source-v3.3.0-7653A5?style=for-the-badge)](package.json)
+[![Version](https://img.shields.io/badge/Source-v3.4.0-7653A5?style=for-the-badge)](package.json)
 [![Cloudflare](https://img.shields.io/badge/Cloudflare-Workers-F38020?style=for-the-badge&logo=cloudflare)](https://workers.cloudflare.com)
 [![D1](https://img.shields.io/badge/Database-D1-F38020?style=for-the-badge)](https://developers.cloudflare.com/d1/)
 [![Better Auth](https://img.shields.io/badge/Auth-Better%20Auth-242424?style=for-the-badge)](https://better-auth.com)
 [![IndexedDB](https://img.shields.io/badge/Storage-Device%20first-4c9c81?style=for-the-badge)](#storage-and-privacy)
-[![Tests](https://img.shields.io/badge/Tests-54%20passed-4c9c81?style=for-the-badge)](tests)
+[![Tests](https://img.shields.io/badge/Tests-62%20passed-4c9c81?style=for-the-badge)](tests)
 
 **[Open ExpenseHub](https://expensehub.noteshub.tech/) · [Privacy](https://expensehub.noteshub.tech/privacy) · [Terms](https://expensehub.noteshub.tech/terms) · [Release checklist](docs/release-checklist.md)**
 
@@ -26,7 +26,7 @@ A calm, device-first expense tracker with no-account guest access, independent w
 
 ExpenseHub is an independently developed personal finance tracker built for everyday income and expenses, especially Indian rupee (INR) transactions and methods such as UPI, cash and cards. It combines a mixed pastel interface, responsive navigation, light/dark modes and practical financial tools. It does not connect to banks, process payments or move money.
 
-**Release status:** v3.3 adds guest access, an offline-capable guest PWA, quick expense entry, independent local workspaces and printable reports. The operator reported successful deployment and sitemap submission for v3.2 at [expensehub.noteshub.tech](https://expensehub.noteshub.tech/). Pull and deploy v3.3, then follow the [guest release checks](docs/guest-release.md). Source changes do not update production automatically.
+**Release status:** v3.4 adds immediate in-dashboard quick entry, an allowance-specific balance, a clearer directory of tools and guides, and a genuine feedback and review page. It retains the guest PWA, local workspaces and printable reports from v3.3. Pull and deploy v3.4, then follow the [production checklist](docs/release-checklist.md). Source changes do not update production automatically.
 
 ## Features
 
@@ -45,10 +45,14 @@ ExpenseHub is an independently developed personal finance tracker built for ever
 - Import ExpenseHub-format CSV records, with confirmation. Imports may contain duplicates.
 - Use secure account sign-in with Google or email/password, email verification and password recovery.
 - Start without an account in guest mode. Install the guest web app on supported browsers; after successful online caching, it can reopen offline. Signed-in startup still requires online account verification.
-- Quick-add today’s expenses with recent category, payment method and wallet defaults.
+- Quick-add today’s expenses directly from the dashboard with recent defaults, category and UPI/cash shortcuts, and keyboard entry. See allowance remaining when all recorded monthly income is marked Allowance.
 - Create, rename, switch and remove up to 12 extra local workspaces, each with its own records, budgets, wallets, transfers, goals and schedules.
 - Export workspace transaction CSV or JSON, and print or save monthly reports as PDFs using the browser print dialog.
 - Use the public welcome page, terms and privacy notices. No advertising or third-party analytics tags run inside the application.
+
+## Reviews and feedback
+
+After deploying v3.4, visit [Reviews](https://expensehub.noteshub.tech/reviews) to prepare a 1–5 star rating and feedback email without signing in. No draft is submitted automatically. Publishing permission is optional and off by default; the operator publishes only genuine reviews with explicit consent. The initial review list is empty. See [review moderation](docs/reviews.md).
 
 ## Public tools and SEO
 
@@ -136,7 +140,7 @@ npm run db:remote
 npm run deploy
 ```
 
-For an **existing ExpenseHub deployment**, keep the configured database UUID and existing Worker secrets; v3.3 does not add a database migration. Export a JSON backup before deploying the upgrade.
+For an **existing ExpenseHub deployment**, keep the configured database UUID and existing Worker secrets; v3.4 does not add a database migration. Export a JSON backup before deploying the upgrade.
 
 ### 3. Authentication and email
 
@@ -215,7 +219,7 @@ ExpenseHub/
 
 ## Security and limitations
 
-Release verification (17 December 2026): **54/54 automated tests passed**, Worker dry-run bundle succeeded, and the production dependency audit reported zero vulnerabilities. A real-browser smoke test could not run in the build environment because the Chromium executable was unavailable. Follow the release checklist and [guest release checks](docs/guest-release.md) on the actual deployed app.
+Release verification (17 December 2026): **62/62 automated tests passed**, Worker dry-run bundle succeeded, and the production dependency audit reported zero vulnerabilities. A real-browser smoke test could not run in the build environment because the Chromium executable was unavailable. Follow the release checklist and [guest release checks](docs/guest-release.md) on the actual deployed app.
 
 - Server-side session verification, origin validation, parameterized queries, per-account cloud records and revision checks.
 - Password hashing, email verification, secure session cookies, logout and rate limiting.
