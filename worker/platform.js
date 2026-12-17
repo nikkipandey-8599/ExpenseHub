@@ -14,19 +14,17 @@ async function boundedAuthRequest(request){
   const length=request.headers.get('content-length');
   if(length!==null&&(!/^\d+$/.test(length)||Number(length)>AUTH_MAX_BODY))return null;
   if(!request.body)return request;
-  const reader=request.body.getReader(),parts=[];let size=0;
+  // Fixed-size storage prevents a large array of tiny chunks.
+  const reader=request.body.getReader(),buffer=new Uint8Array(AUTH_MAX_BODY);let size=0;
   try{
     while(true){
       const {value,done}=await reader.read();if(done)break;
-      size+=value.byteLength;
-      if(size>AUTH_MAX_BODY){await reader.cancel();return null}
-      parts.push(value);
+      if(value.byteLength>AUTH_MAX_BODY-size){void reader.cancel().catch(()=>{});return null}
+      buffer.set(value,size);size+=value.byteLength;
     }
   }finally{reader.releaseLock()}
-  const body=new Uint8Array(size);let offset=0;
-  for(const part of parts){body.set(part,offset);offset+=part.byteLength}
   const headers=new Headers(request.headers);headers.delete('content-length');
-  return new Request(request.url,{method:request.method,headers,body});
+  return new Request(request.url,{method:request.method,headers,body:buffer.subarray(0,size)});
 }
 const fail=(status,error)=>new Response(JSON.stringify({error}),{status,headers:{...security,'Content-Type':'application/json; charset=utf-8','X-Robots-Tag':'noindex'}});
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -34,8 +32,9 @@ function internal(request,id){const headers=new Headers(request.headers);headers
 export default {async fetch(request,env,ctx){
   try{
     const url=new URL(request.url);
-    if(!env.PUBLIC_ORIGIN)return fail(503,'ExpenseHub setup is incomplete.');
-    const origin=new URL(env.PUBLIC_ORIGIN).origin;
+    let configuredOrigin;
+    try{if(typeof env.PUBLIC_ORIGIN!=='string')throw Error();configuredOrigin=new URL(env.PUBLIC_ORIGIN);if(!['https:','http:'].includes(configuredOrigin.protocol)||configuredOrigin.username||configuredOrigin.password||configuredOrigin.pathname!=='/'||configuredOrigin.search||configuredOrigin.hash)throw Error()}catch{return fail(503,'ExpenseHub setup is incomplete.')}
+    const origin=configuredOrigin.origin;
     if(url.origin!==origin){
       // Only the known former public host can redirect; never forward API calls, auth tokens or query strings.
       if(origin===NEW_ORIGIN&&url.origin===OLD_ORIGIN&&['GET','HEAD'].includes(request.method)&&(url.pathname==='/'||indexable.has(url.pathname)||['/robots.txt','/sitemap.xml'].includes(url.pathname)))return new Response(null,{status:308,headers:{...security,Location:origin+(url.pathname==='/'?'/welcome':url.pathname)}});
@@ -71,21 +70,21 @@ export default {async fetch(request,env,ctx){
       if(url.pathname==='/robots.txt')return new Response((await response.text())+'\nSitemap: '+origin+'/sitemap.xml\n',{status:200,headers});
       return new Response(response.body,{status:response.status,headers});
     }
+    const authPath=url.pathname.startsWith('/api/auth/')&&url.pathname.length<=256;
+    if(!authPath&&!protectedPaths.has(url.pathname))return fail(404,'Not found');
     if(!configured(env)){
       if(url.pathname==='/'&&['GET','HEAD'].includes(request.method))return new Response(null,{status:303,headers:{...security,Location:'/welcome'}});
       return fail(503,'Account services are temporarily unavailable. Guest mode is still available.');
     }
-    const auth=createAuth(env,ctx);
-    if(url.pathname.startsWith('/api/auth/')&&url.pathname.length<=256){
+    if(authPath){
       if(!['GET','POST'].includes(request.method))return fail(405,'Method not allowed');
-      if(request.method==='POST'){request=await boundedAuthRequest(request);if(!request)return fail(413,'Request too large')}
+      if(request.method==='POST'){try{request=await boundedAuthRequest(request)}catch{return fail(400,'Invalid request body')}if(!request)return fail(413,'Request too large')}
       // The library validates origin, OAuth state, session cookies and rate limits.
-      const response=await auth.handler(request);
+      const response=await createAuth(env,ctx).handler(request);
       const headers=new Headers(response.headers);for(const [k,v] of Object.entries(security))headers.set(k,v);headers.set('X-Robots-Tag','noindex, nofollow');
       return new Response(response.body,{status:response.status,headers});
     }
-    if(!protectedPaths.has(url.pathname))return fail(404,'Not found');
-    const session=await auth.api.getSession({headers:request.headers});
+    const session=await createAuth(env,ctx).api.getSession({headers:request.headers});
     if(!session?.user?.id||session.user.emailVerified!==true){if(url.pathname.startsWith('/api/'))return fail(401,'Verified sign-in required');return new Response(null,{status:303,headers:{...security,Location:url.pathname==='/'?'/welcome':'/login'}})}
     if(url.pathname==='/api/workspace'){
       if(request.method!=='GET')return fail(405,'Method not allowed');

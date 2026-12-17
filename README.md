@@ -9,12 +9,12 @@
 A calm, device-first expense tracker with no-account guest access, independent workspaces, budgets and goals.
 
 [![Live website](https://img.shields.io/badge/Live%20Website-ExpenseHub-7653A5?style=for-the-badge)](https://expensehub.noteshub.tech/)
-[![Version](https://img.shields.io/badge/Source-v3.5.0-7653A5?style=for-the-badge)](package.json)
+[![Version](https://img.shields.io/badge/Source-v3.5.1-7653A5?style=for-the-badge)](package.json)
 [![Cloudflare](https://img.shields.io/badge/Cloudflare-Workers-F38020?style=for-the-badge&logo=cloudflare)](https://workers.cloudflare.com)
 [![D1](https://img.shields.io/badge/Database-D1-F38020?style=for-the-badge)](https://developers.cloudflare.com/d1/)
 [![Better Auth](https://img.shields.io/badge/Auth-Better%20Auth-242424?style=for-the-badge)](https://better-auth.com)
 [![IndexedDB](https://img.shields.io/badge/Storage-Device%20first-4c9c81?style=for-the-badge)](#storage-and-privacy)
-[![Tests](https://img.shields.io/badge/Tests-65%20passed-4c9c81?style=for-the-badge)](tests)
+[![Tests](https://img.shields.io/badge/Tests-72%20passed-4c9c81?style=for-the-badge)](tests)
 
 **[Open ExpenseHub](https://expensehub.noteshub.tech/) · [Privacy](https://expensehub.noteshub.tech/privacy) · [Terms](https://expensehub.noteshub.tech/terms) · [Release checklist](docs/release-checklist.md)**
 
@@ -26,7 +26,7 @@ A calm, device-first expense tracker with no-account guest access, independent w
 
 ExpenseHub is an independently developed personal finance tracker built for everyday income and expenses, especially Indian rupee (INR) transactions and methods such as UPI, cash and cards. It combines a mixed pastel interface, responsive navigation, light/dark modes and practical financial tools. It does not connect to banks, process payments or move money.
 
-**Release status:** v3.5 improves mobile navigation, the landing balance preview, dashboard controls and typography using self-hosted DM Sans. It retains the in-dashboard quick entry, allowance balance, resource directory and genuine reviews from v3.4, plus the guest PWA, local workspaces and printable reports. Pull and deploy v3.5, then follow the [production checklist](docs/release-checklist.md). Source changes do not update production automatically.
+**Release status:** v3.5.1 incorporates the reviewed production-readiness audit: bounded authentication requests, public/guest access during incomplete account configuration, validated backup restoration, a cloud-sync upload guard, keyboard and reduced-motion accessibility, and truthful WebApplication metadata. It retains v3.5 mobile navigation and self-hosted DM Sans, guest PWA, local workspaces, quick entry, allowance balance, resources, reviews and printable reports. Pull and deploy v3.5.1, then follow the [production checklist](docs/release-checklist.md). Source changes do not update production automatically.
 
 ## Features
 
@@ -144,7 +144,7 @@ npm run db:remote
 npm run deploy
 ```
 
-For an **existing ExpenseHub deployment**, keep the configured database UUID and existing Worker secrets; v3.5 does not add a database migration. Export a JSON backup before deploying the upgrade.
+For an **existing ExpenseHub deployment**, keep the configured database UUID and existing Worker secrets; v3.5.1 does not add a database migration. Export a JSON backup before deploying the upgrade.
 
 ### 3. Authentication and email
 
@@ -223,7 +223,7 @@ ExpenseHub/
 
 ## Security and limitations
 
-Release verification (17 December 2026): **65/65 automated tests passed**, Worker dry-run bundle succeeded, and the production dependency audit reported zero vulnerabilities. A real-browser smoke test could not run in the build environment because the Chromium executable was unavailable. Follow the release checklist and [guest release checks](docs/guest-release.md) on the actual deployed app.
+Release verification (17 December 2026): **72/72 automated tests passed**, Worker dry-run bundle succeeded, and the dependency audit (including development dependencies) reported zero known vulnerabilities. This is a source-level verification, not a security/compliance certification. Encrypted backups, application-level device encryption and self-service account deletion are not implemented. A real-browser smoke test could not run in the build environment because the Chromium executable was unavailable. Follow the release checklist and [guest release checks](docs/guest-release.md) on the actual deployed app.
 
 - Server-side session verification, origin validation, parameterized queries, per-account cloud records and revision checks.
 - Password hashing, email verification, secure session cookies, logout and rate limiting.

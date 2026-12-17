@@ -10,9 +10,9 @@ const deviceSource=readFileSync(new URL('../web/device.js',import.meta.url),'utf
 const sampleRecord={id:'existing-1',name:'Existing expense',amount:18,type:'expense',category:'Other',method:'Cash',date:'2026-12-16'};
 function make({db=new IDBFactory(),clouds=new Map(),account='alice',guest=false}={}){
   const els={},storage={},calls=[];
-  const mk=()=>({innerHTML:'',textContent:'',classList:{add(){},remove(){},toggle(){}},setAttribute(){},removeAttribute(){},addEventListener(){},focus(){},dataset:{}});
+  const mk=()=>({innerHTML:'',textContent:'',classList:{add(){},remove(){},toggle(){}},setAttribute(){},removeAttribute(){},listeners:{},addEventListener(type,fn){this.listeners[type]=fn},focus(){this.focused=true},scrollIntoView(){},showModal(){this.open=true},close(){this.open=false},dataset:{}});
   let offline=false;
-  const ctx={console,TextEncoder,Intl,Date,Math,JSON,Number,String,Array,Set,indexedDB:db,ExpenseHubValidate:validatePayload,localStorage:{getItem:k=>storage[k],setItem:(k,v)=>storage[k]=v,removeItem:k=>delete storage[k]},document:{querySelector:s=>els[s]??(els[s]=mk()),querySelectorAll:()=>[],documentElement:{dataset:guest?{mode:'guest'}:{}},addEventListener(){}},location:{hash:'#overview',assign(v){this.assigned=v}},history:{replaceState(){}},window:{scrollTo(){},addEventListener(){}},navigator:{},crypto:webcrypto,setTimeout:()=>0,clearTimeout(){},fetch:async(url,opts)=>{
+  const ctx={console,TextEncoder,FormData:class{},Intl,Date,Math,JSON,Number,String,Array,Set,indexedDB:db,ExpenseHubValidate:validatePayload,localStorage:{getItem:k=>storage[k],setItem:(k,v)=>storage[k]=v,removeItem:k=>delete storage[k]},document:{querySelector:s=>els[s]??(els[s]=mk()),querySelectorAll:()=>[],documentElement:{dataset:guest?{mode:'guest'}:{}},addEventListener(){}},location:{hash:'#overview',assign(v){this.assigned=v}},history:{replaceState(){}},window:{scrollTo(){},addEventListener(){}},navigator:{},crypto:webcrypto,setTimeout:()=>0,clearTimeout(){},fetch:async(url,opts)=>{
     calls.push([url,opts.method||'GET']);
     if(url==='/api/auth/sign-out')return {ok:!offline};
     if(url==='/api/workspace')return {ok:true,json:async()=>({accountKey:account})};
@@ -127,4 +127,25 @@ test('oversized cloud writes are blocked locally before network transmission',as
  const before=calls.length;
  await assert.rejects(run("cloudCall('PUT',0,{text:'₹'.repeat(180000)})"),/cloud sync limit/);
  assert.equal(calls.length,before);
+});
+
+
+test('restore validates all records before confirmation and does not modify data for invalid or future versions',async()=>{
+ const {run,els,calls}=make({guest:true});await run('loadAccount()');run('demo()');await settled(run);
+ const existing=run('JSON.stringify(deviceState.data)'),networkBefore=calls.length;
+ const restore=async input=>{const text=JSON.stringify(input);await els['#restore'].listeners.change({target:{value:'chosen',files:[{size:Buffer.byteLength(text),text:async()=>text}]}})};
+ for(const invalid of [{...empty(),wallets:[{id:'bad',name:'Bad',opening:0,kind:'invalid'}]},{...empty(),transfers:[{id:'x',from:'general',to:'unknown',amount:1,date:'2026-12-16'}]},{...empty(),version:2}]){
+   await restore(invalid);assert.match(els['#toast'].textContent,/Invalid backup/);assert.ok(!els['#dialog'].open);assert.equal(run('JSON.stringify(deviceState.data)'),existing);
+ }
+ const valid={...empty(),version:1,transactions:[sampleRecord],wallets:[{id:'bank',name:'Bank',kind:'Bank',opening:100}],transfers:[{id:'move',from:'general',to:'bank',amount:5,date:'2026-12-16'}]};
+ await restore(valid);assert.equal(els['#dialog'].open,true);assert.match(els['#modal-content'].innerHTML,/1 transactions, 0 budgets, 1 wallets, 1 transfers/);assert.equal(run('JSON.stringify(deviceState.data)'),existing);
+ els['#modal-form'].onsubmit({preventDefault(){}});await settled(run);
+ assert.equal(run('data.transactions.length'),1);assert.equal(run('data.wallets[0].name'),'Bank');assert.equal(run('data.transfers.length'),1);
+ await run('loadAccount()');assert.equal(run('data.transactions[0].name'),'Existing expense');assert.equal(calls.length,networkBefore);
+});
+
+test('keyboard skip link focuses app without changing the current section',async()=>{
+ const {run,els}=make({guest:true});await run('loadAccount()');run('go("budgets")');
+ let prevented=false;els['.skip-link'].listeners.click({preventDefault(){prevented=true}});
+ assert.equal(prevented,true);assert.equal(els['#app'].focused,true);assert.equal(run('page'),'budgets');
 });

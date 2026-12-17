@@ -31,6 +31,19 @@ test('auth POST rejects oversized streamed bodies without Content-Length and all
   assert.equal((await platform.fetch(r,env)).status,413);
  }
  assert.equal((await platform.fetch(req('/api/auth/sign-in/email',{email:'invalid',password:'invalid'},{'Content-Length':'32769'}),env)).status,413);
+ // A false small declaration must not bypass the byte cap.
+ const lying=new Request(origin+'/api/auth/sign-in/email',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json','Content-Length':'10'},body:'x'.repeat(32769)});
+ assert.equal((await platform.fetch(lying,env)).status,413);
+ // Exactly 32 KiB split across chunks must reach the actual auth handler.
+ const json=JSON.stringify({email:'missing@example.com',password:'not-an-account-password'});
+ const bytes=new TextEncoder().encode(json.padEnd(32768,' '));
+ const exactStream=new ReadableStream({start(c){c.enqueue(bytes.subarray(0,8192));c.enqueue(bytes.subarray(8192));c.close()}});
+ const exact=new Request(origin+'/api/auth/sign-in/email',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json','cf-connecting-ip':'192.0.2.11'},body:exactStream,duplex:'half'});
+ assert.equal((await platform.fetch(exact,env)).status,401);
+ // An interrupted byte stream is a client request error, not a server exception.
+ const failedStream=new ReadableStream({start(c){c.error(Error('interrupted'))}});
+ const failed=new Request(origin+'/api/auth/sign-in/email',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:failedStream,duplex:'half'});
+ assert.equal((await platform.fetch(failed,env)).status,400);
 });
 
 test('guest shell and public guides stay available if auth or database configuration is unavailable',async()=>{
@@ -41,4 +54,15 @@ test('guest shell and public guides stay available if auth or database configura
  assert.equal((await platform.fetch(req('/'),env)).headers.get('Location'),'/welcome');
  assert.equal((await platform.fetch(req('/api/account'),env)).status,503);
  assert.equal((await platform.fetch(req('/api/auth/get-session'),env)).status,503);
+});
+
+
+test('public-only fallback preserves origins and exact route allowlists, and rejects malformed origins',async()=>{
+ const env={PUBLIC_ORIGIN:origin};
+ const wrongHost=new Request('https://other.example/guest/');
+ assert.equal((await platform.fetch(wrongHost,env)).status,403);
+ for(const path of ['/app.js','/device.js','/record-validation.js','/api/account','/api/workspace'])assert.equal((await platform.fetch(req(path,null,{'oai-authenticated-user-id':'forged'}),env)).status,503,path);
+ assert.equal((await platform.fetch(req('/guest/unlisted.js'),env)).status,404);
+ assert.equal((await platform.fetch(req('/unknown'),env)).status,404);
+ for(const invalid of ['not-an-origin','ftp://expensehub.example','https://expensehub.example/path','https://someone@expensehub.example'])assert.equal((await platform.fetch(req('/welcome'),{PUBLIC_ORIGIN:invalid})).status,503,invalid);
 });
