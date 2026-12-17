@@ -30,5 +30,48 @@ globalThis.ExpenseHubDevice=(()=>{
       r.onsuccess=()=>{if((r.result?.version||0)!==expected){failure='Another tab changed your device records. Reload before saving.';tx.abort();return}store.put(next,key)};
     })}finally{db.close()}
   }
-  return {load,save};
+  async function createSpace(catalogKey,catalogVersion,key,space,initialData){
+    const db=await open();
+    try{return await new Promise((resolve,reject)=>{
+      const tx=db.transaction(STORE,'readwrite'),store=tx.objectStore(STORE);
+      const list=store.get(catalogKey),record=store.get(key);
+      let next=null,completed=0;
+      const check=()=>{
+        if(++completed!==2)return;
+        const current=list.result,spaces=current?.spaces||[];
+        if((current?.version||0)!==catalogVersion||record.result||spaces.length>=12||spaces.some(s=>s.id===space.id||s.name.toLowerCase()===space.name.toLowerCase())){tx.abort();return}
+        next={version:catalogVersion+1,spaces:[...spaces,space]};
+        store.put(next,catalogKey);
+        store.put({version:1,data:initialData,cloudRevision:0,dirty:false,enabled:false},key);
+      };
+      list.onsuccess=record.onsuccess=check;
+      tx.oncomplete=()=>resolve(next);
+      tx.onabort=()=>reject(Error('Unable to create workspace. Reload if another tab changed the workspace list, or check device storage.'));
+      tx.onerror=()=>{};
+    })}finally{db.close()}
+  }
+  // Remove one extra workspace and its catalog entry in the same transaction.
+  // Check both revisions so a stale tab cannot delete newer financial records.
+  async function removeSpace(catalogKey,catalogVersion,key,recordVersion,spaceId){
+    if(spaceId==='main'||!Array.isArray(key))throw Error('The main workspace cannot be removed.');
+    const db=await open();
+    try{return await new Promise((resolve,reject)=>{
+      const tx=db.transaction(STORE,'readwrite'),store=tx.objectStore(STORE);
+      const list=store.get(catalogKey),record=store.get(key);
+      let next=null,completed=0;
+      const fail=()=>{try{tx.abort()}catch{}};
+      const check=()=>{
+        if(++completed!==2)return;
+        const current=list.result,state=record.result;
+        if(current?.version!==catalogVersion||state?.version!==recordVersion||!Array.isArray(current?.spaces)||!current.spaces.some(s=>s.id===spaceId)){fail();return}
+        next={version:catalogVersion+1,spaces:current.spaces.filter(s=>s.id!==spaceId)};
+        store.delete(key);store.put(next,catalogKey);
+      };
+      list.onsuccess=record.onsuccess=check;
+      tx.oncomplete=()=>resolve(next);
+      tx.onabort=()=>reject(Error('Workspace or records changed in another tab. Reload before removing.'));
+      tx.onerror=()=>{};
+    })}finally{db.close()}
+  }
+  return {load,save,createSpace,removeSpace};
 })();

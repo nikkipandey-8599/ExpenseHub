@@ -6,17 +6,17 @@
 
 ### Personal finance, organized.
 
-A calm, device-first workspace to track income, expenses, wallets, budgets and goals.
+A calm, device-first expense tracker with no-account guest access, independent workspaces, budgets and goals.
 
-[![Live website](https://img.shields.io/badge/Live%20Website-ExpenseHub-7653A5?style=for-the-badge)](https://expensehub-nikki.nikkipan848.workers.dev/)
-[![Version](https://img.shields.io/badge/Source-v3.2.0-7653A5?style=for-the-badge)](package.json)
+[![Live website](https://img.shields.io/badge/Live%20Website-ExpenseHub-7653A5?style=for-the-badge)](https://expensehub.noteshub.tech/)
+[![Version](https://img.shields.io/badge/Source-v3.3.0-7653A5?style=for-the-badge)](package.json)
 [![Cloudflare](https://img.shields.io/badge/Cloudflare-Workers-F38020?style=for-the-badge&logo=cloudflare)](https://workers.cloudflare.com)
 [![D1](https://img.shields.io/badge/Database-D1-F38020?style=for-the-badge)](https://developers.cloudflare.com/d1/)
 [![Better Auth](https://img.shields.io/badge/Auth-Better%20Auth-242424?style=for-the-badge)](https://better-auth.com)
 [![IndexedDB](https://img.shields.io/badge/Storage-Device%20first-4c9c81?style=for-the-badge)](#storage-and-privacy)
-[![Tests](https://img.shields.io/badge/Tests-45%20passed-4c9c81?style=for-the-badge)](tests)
+[![Tests](https://img.shields.io/badge/Tests-54%20passed-4c9c81?style=for-the-badge)](tests)
 
-**[Open ExpenseHub (current Worker)](https://expensehub-nikki.nikkipan848.workers.dev/) · [Privacy](https://expensehub-nikki.nikkipan848.workers.dev/privacy) · [Terms](https://expensehub-nikki.nikkipan848.workers.dev/terms) · [Release checklist](docs/release-checklist.md)**
+**[Open ExpenseHub](https://expensehub.noteshub.tech/) · [Privacy](https://expensehub.noteshub.tech/privacy) · [Terms](https://expensehub.noteshub.tech/terms) · [Release checklist](docs/release-checklist.md)**
 
 </div>
 
@@ -26,7 +26,7 @@ A calm, device-first workspace to track income, expenses, wallets, budgets and g
 
 ExpenseHub is an independently developed personal finance tracker built for everyday income and expenses, especially Indian rupee (INR) transactions and methods such as UPI, cash and cards. It combines a mixed pastel interface, responsive navigation, light/dark modes and practical financial tools. It does not connect to banks, process payments or move money.
 
-**Release status:** v3.2 extends the device-first release with seven public resources, three local calculators and custom-domain launch support. The target domain is `https://expensehub.noteshub.tech`. Follow the [domain and SEO launch guide](docs/custom-domain-seo.md) and [release checklist](docs/release-checklist.md); the custom domain and live version require operator deployment and verification.
+**Release status:** v3.3 adds guest access, an offline-capable guest PWA, quick expense entry, independent local workspaces and printable reports. The operator reported successful deployment and sitemap submission for v3.2 at [expensehub.noteshub.tech](https://expensehub.noteshub.tech/). Pull and deploy v3.3, then follow the [guest release checks](docs/guest-release.md). Source changes do not update production automatically.
 
 ## Features
 
@@ -44,7 +44,10 @@ ExpenseHub is an independently developed personal finance tracker built for ever
 - Create savings goals with manual progress updates.
 - Import ExpenseHub-format CSV records, with confirmation. Imports may contain duplicates.
 - Use secure account sign-in with Google or email/password, email verification and password recovery.
-- Install the web app on a supported browser; offline startup/sign-in is not supported. An open workspace can edit device records without a cloud connection.
+- Start without an account in guest mode. Install the guest web app on supported browsers; after successful online caching, it can reopen offline. Signed-in startup still requires online account verification.
+- Quick-add today’s expenses with recent category, payment method and wallet defaults.
+- Create, rename, switch and remove up to 12 extra local workspaces, each with its own records, budgets, wallets, transfers, goals and schedules.
+- Export workspace transaction CSV or JSON, and print or save monthly reports as PDFs using the browser print dialog.
 - Use the public welcome page, terms and privacy notices. No advertising or third-party analytics tags run inside the application.
 
 ## Public tools and SEO
@@ -65,9 +68,9 @@ Public HTML includes per-page titles, descriptions, sharing metadata, canonical 
 
 ## Storage and privacy
 
-**Your financial records are stored on your device by default.** The browser uses IndexedDB and separates records by verified account. Sign-in, session and password information still reside in Cloudflare D1. Existing cloud records are downloaded once when an account first opens v3.1 on a device, and are not deleted or overwritten automatically.
+**Your financial records are stored on your device by default.** The browser uses IndexedDB and separates records by guest mode, verified account and workspace. Guest mode does not require sign-in and makes no account API requests. Guest and account records are not automatically merged. A person who can access the same browser can open guest workspaces. Additional workspaces stay local; back up each separately. Sign-in, session and password information still reside in Cloudflare D1. Existing cloud records are downloaded once when an account first opens v3.1 on a device, and are not deleted or overwritten automatically.
 
-Cloud sync is **off by default** and manual, not background synchronization. In Settings, enable it and select Sync now to upload local changes or retrieve cloud changes. Revision checks reject conflicting updates, including changes from other tabs. When both copies changed, export a backup and explicitly choose which copy to retain. Disable sync to stop using it, or separately clear the active cloud financial copy. Clearing local records does not erase cloud copies or records on other devices.
+Cloud sync is **off by default**, manual, and available only in the main signed-in workspace, not guest or additional workspaces. In Settings, enable it and select Sync now to upload local changes or retrieve cloud changes. Revision checks reject conflicting updates, including changes from other tabs. When both copies changed, export a backup and explicitly choose which copy to retain. Disable sync to stop using it, or separately clear the active cloud financial copy. Clearing local records does not erase cloud copies or records on other devices.
 
 Device storage is origin-specific and not application-encrypted. Browsers can remove stored data; private windows, switching domains, clearing site data or losing your device can make a local copy inaccessible. Back up regularly. Sign-out leaves records stored on the device; a privileged device user may inspect browser storage. Cloud data is not end-to-end encrypted. Full account deletion is currently handled through the operator's support email, not by the Clear device records button.
 
@@ -133,7 +136,7 @@ npm run db:remote
 npm run deploy
 ```
 
-For an **existing ExpenseHub deployment**, keep the configured database UUID and existing Worker secrets; v3.2 does not add a database migration. Export a JSON backup before deploying the upgrade.
+For an **existing ExpenseHub deployment**, keep the configured database UUID and existing Worker secrets; v3.3 does not add a database migration. Export a JSON backup before deploying the upgrade.
 
 ### 3. Authentication and email
 
@@ -191,7 +194,7 @@ If you modified `wrangler.toml` locally, keep your database UUID when pulling. R
 
 The chosen target is `expensehub.noteshub.tech`. Follow the [step-by-step launch guide](docs/custom-domain-seo.md) for Cloudflare, Google OAuth and Search Console. Add a custom domain in the Worker Domains section in Cloudflare; verify it is on a zone you control. Before changing `PUBLIC_ORIGIN`, export local records: IndexedDB does not follow to a different origin. Update Google authorized origins/callback, host, canonical URLs and search tools. Sign in on the new host and restore the backup. Existing account cloud copies are available after authenticated access to the same D1 database. Do not delete the old domain before backing up.
 
-Use Cloudflare's built-in Worker and D1 metrics for operational monitoring. The app intentionally contains no third-party analytics SDK on the financial origin. If using Google Analytics, keep its tracking script on a separate public marketing origin, configure consent and disable collection of personal/financial data. An analytics property or Search Console entry alone does not install tracking. The public `/welcome` page, dynamic `/sitemap.xml` and `/robots.txt` are available in v3.2.
+Use Cloudflare's built-in Worker and D1 metrics for operational monitoring. The app intentionally contains no third-party analytics SDK on the financial origin. If using Google Analytics, keep its tracking script on a separate public marketing origin, configure consent and disable collection of personal/financial data. An analytics property or Search Console entry alone does not install tracking. The public `/welcome` page, dynamic `/sitemap.xml` and `/robots.txt` are available in v3.3.
 
 ---
 
@@ -205,20 +208,20 @@ ExpenseHub/
 ├── migrations/          # D1 account and authentication schemas
 ├── scripts/             # Worker build
 ├── tests/               # Frontend, security, features, authentication and SEO
-├── docs/                # Production checklist and domain/SEO instructions
+├── docs/                # Production checklist, guest and domain/SEO instructions
 ├── wrangler.toml        # Worker & D1 binding
 └── package.json
 ```
 
 ## Security and limitations
 
-Release verification (17 December 2026): **45/45 automated tests passed**, Worker dry-run bundle succeeded, and the production dependency audit reported zero vulnerabilities. A real-browser smoke test could not run in the build environment because the Chromium executable was unavailable. Follow the release checklist on the actual deployed app.
+Release verification (17 December 2026): **54/54 automated tests passed**, Worker dry-run bundle succeeded, and the production dependency audit reported zero vulnerabilities. A real-browser smoke test could not run in the build environment because the Chromium executable was unavailable. Follow the release checklist and [guest release checks](docs/guest-release.md) on the actual deployed app.
 
 - Server-side session verification, origin validation, parameterized queries, per-account cloud records and revision checks.
 - Password hashing, email verification, secure session cookies, logout and rate limiting.
 - Shared device/cloud payload validation, CSV formula neutralization and escaped transaction content.
 - Local persistence tests run against simulated IndexedDB. The automated checks are not an independent penetration test; production Google OAuth/Resend delivery, browser/device behavior, cookie isolation, and billing must be verified.
-- Browser storage and exports are not guaranteed permanent or encrypted; no bank synchronization, background cloud merge, automatic bill payment, or full offline app launch is included.
+- Browser storage and exports are not guaranteed permanent or encrypted; no bank synchronization, background cloud merge, automatic bill payment, or offline signed-in startup is included. The guest offline shell must first cache successfully in a compatible browser. It never caches authenticated HTML or API data.
 - Read the Privacy Policy and Terms; review and confirm their operator information and policies before accepting public users.
 
 ## Contributing

@@ -27,7 +27,7 @@ test('all 7 guides have distinctive indexable HTML, metadata, working public lin
    titles.add(title);descriptions.add(desc);assert.ok(!html.includes('<!--CANONICAL-->'));
    for(const [,link] of html.matchAll(/href="(\/[^"#]*)(?:#[^"]*)?"/g)){
      if(link.startsWith('/icon')||link.endsWith('.css'))continue;
-     assert.ok(['/','/login',...INDEXABLE_PATHS].includes(link),link);
+     assert.ok(['/','/login','/guest/',...INDEXABLE_PATHS].includes(link),link);
    }
  }
  const home=await (await fetchPath('/welcome')).text();

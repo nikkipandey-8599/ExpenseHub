@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import {readFile,writeFile,mkdir,rm,copyFile} from 'node:fs/promises';
 import {PUBLIC_GUIDES,renderGuide,guideDirectory} from '../shared/public-pages.js';
 const root=new URL('../',import.meta.url);
@@ -8,6 +9,21 @@ assets['/welcome'].body=assets['/welcome'].body.replace('<!--GUIDE_DIRECTORY-->'
 for(const page of PUBLIC_GUIDES)assets[page.path]={type:types.html,binary:false,body:renderGuide(page)};
 const shared=await readFile(new URL('shared/records.js',root),'utf8');
 assets['/record-validation.js']={type:'text/javascript; charset=utf-8',binary:false,body:"(()=>{"+shared.replace(/export /g,'')+";globalThis.ExpenseHubValidate=validatePayload;})();"};
+// Guest shell is static and has a dedicated scope. It uses the same UI without exposing
+// authenticated account routes or caching private account HTML.
+for(const path of ['/style.css','/app.js','/device.js','/record-validation.js','/icon.png','/icon-512.png'])assets['/guest'+path]=assets[path];
+assets['/guest/']={...assets['/'],body:assets['/'].body
+ .replace('<html lang="en">','<html lang="en" data-mode="guest">')
+ .replace('Personal finance tracker for your private account.','Local guest expense tracker for this browser.')
+ .replace('href="style.css"','href="/guest/style.css"').replace('href="icon.png"','href="/guest/icon.png"')
+ .replace('href="manifest.json"','href="/guest/manifest.json"')
+ .replace('src="/icon.png"','src="/guest/icon.png"')
+ .replaceAll('src="/record-validation.js"','src="/guest/record-validation.js"')
+ .replaceAll('src="/device.js"','src="/guest/device.js"').replaceAll('src="/app.js"','src="/guest/app.js"')};
+assets['/guest/manifest.json']={type:types.json,binary:false,body:await readFile(new URL('web/guest-manifest.json',root),'utf8')};
+const guestSW=await readFile(new URL('web/guest-sw.js',root),'utf8');
+const guestVersion=createHash('sha256').update(JSON.stringify(Object.entries(assets).filter(([k])=>k.startsWith('/guest/')))+guestSW).digest('hex').slice(0,20);
+assets['/guest/sw.js']={type:types.js,binary:false,body:guestSW.replace('__VERSION__',guestVersion)};
 const worker=await readFile(new URL('worker/index.js',root),'utf8');
 await rm(new URL('dist/',root),{force:true,recursive:true});await mkdir(new URL('dist/server/',root),{recursive:true});
 await mkdir(new URL('dist/shared/',root),{recursive:true});await writeFile(new URL('dist/shared/records.js',root),shared);

@@ -8,12 +8,13 @@ import {validatePayload,empty} from '../shared/records.js';
 const source=readFileSync(new URL('../web/app.js',import.meta.url),'utf8');
 const deviceSource=readFileSync(new URL('../web/device.js',import.meta.url),'utf8');
 const sampleRecord={id:'existing-1',name:'Existing expense',amount:18,type:'expense',category:'Other',method:'Cash',date:'2026-12-16'};
-function make({db=new IDBFactory(),clouds=new Map(),account='alice'}={}){
+function make({db=new IDBFactory(),clouds=new Map(),account='alice',guest=false}={}){
   const els={},storage={},calls=[];
   const mk=()=>({innerHTML:'',textContent:'',classList:{add(){},remove(){},toggle(){}},setAttribute(){},removeAttribute(){},addEventListener(){},dataset:{}});
   let offline=false;
-  const ctx={console,Intl,Date,Math,JSON,Number,String,Array,Set,indexedDB:db,ExpenseHubValidate:validatePayload,localStorage:{getItem:k=>storage[k],setItem:(k,v)=>storage[k]=v,removeItem:k=>delete storage[k]},document:{querySelector:s=>els[s]??(els[s]=mk()),querySelectorAll:()=>[],documentElement:{dataset:{}},addEventListener(){}},location:{hash:'#overview'},history:{replaceState(){}},window:{scrollTo(){},addEventListener(){}},navigator:{},crypto:webcrypto,setTimeout:()=>0,clearTimeout(){},fetch:async(url,opts)=>{
+  const ctx={console,Intl,Date,Math,JSON,Number,String,Array,Set,indexedDB:db,ExpenseHubValidate:validatePayload,localStorage:{getItem:k=>storage[k],setItem:(k,v)=>storage[k]=v,removeItem:k=>delete storage[k]},document:{querySelector:s=>els[s]??(els[s]=mk()),querySelectorAll:()=>[],documentElement:{dataset:guest?{mode:'guest'}:{}},addEventListener(){}},location:{hash:'#overview',assign(v){this.assigned=v}},history:{replaceState(){}},window:{scrollTo(){},addEventListener(){}},navigator:{},crypto:webcrypto,setTimeout:()=>0,clearTimeout(){},fetch:async(url,opts)=>{
     calls.push([url,opts.method||'GET']);
+    if(url==='/api/auth/sign-out')return {ok:!offline};
     if(url==='/api/workspace')return {ok:true,json:async()=>({accountKey:account})};
     if(offline)return {ok:false,status:503,json:async()=>({error:'Cloud unavailable'})};
     assert.equal(url,'/api/account');assert.equal(opts.headers['X-ExpenseHub-Account'],account);
@@ -46,3 +47,57 @@ test('clearing cloud leaves device records and disables sync',async()=>{const {r
 test('device data is scoped to verified identity',async()=>{const {run,changeAccount}=make();await run('loadAccount()');run('demo()');await settled(run);changeAccount('bob');await run('loadAccount()');assert.equal(run('data.transactions.length'),0);changeAccount('alice');await run('loadAccount()');assert.equal(run('total("income")'),13500)});
 test('two tabs cannot silently overwrite device records',async()=>{const db=new IDBFactory();const a=make({db}),b=make({db});await a.run('loadAccount()');await b.run('loadAccount()');a.run('demo()');await settled(a.run);b.run('demo()');await settled(b.run);assert.equal(b.run('data.transactions.length'),0);await b.run('loadAccount()');assert.equal(b.run('total("income")'),13500)});
 test('local saves reject invalid data using shared server validation',async()=>{const {run}=make();await run('loadAccount()');await run('data.transactions=[{id:"bad",name:"invalid",amount:-5}];update("failed")');assert.equal(run('data.transactions.length'),0)});
+
+test('guest starts offline without authentication, persists local records, and never calls cloud APIs',async()=>{
+ const db=new IDBFactory(),g=make({db,guest:true});g.offline();
+ await g.run('loadAccount()');assert.equal(g.run('ready'),true);
+ g.run('demo()');await settled(g.run);assert.equal(g.run('data.transactions.length'),9);
+ await g.run('setCloudEnabled(true)');await g.run('syncCloud("clear")');
+ assert.equal(g.run('deviceState.enabled'),false);assert.equal(g.calls.length,0);
+ const reopened=make({db,guest:true});reopened.offline();await reopened.run('loadAccount()');
+ assert.equal(reopened.run('data.transactions.length'),9);assert.equal(reopened.calls.length,0);
+});
+test('guest records never carry over to an account even if account ID looks like guest key',async()=>{
+ const db=new IDBFactory(),g=make({db,guest:true});await g.run('loadAccount()');g.run('demo()');await settled(g.run);
+ const a=make({db,account:'guest'});await a.run('loadAccount()');assert.equal(a.run('data.transactions.length'),0);
+ await a.run('setCloudEnabled(true)');await a.run('syncCloud("push")');assert.equal(a.clouds.get('guest').data.transactions.length,0);
+ await g.run('loadAccount()');assert.equal(g.run('data.transactions.length'),9);
+});
+test('additional account spaces are independent, device-only, isolated by user and removable',async()=>{
+ const db=new IDBFactory(),a=make({db});await a.run('loadAccount()');a.run('demo()');await settled(a.run);
+ await a.run('createSpace("Household")');const space=a.run('spaceId');
+ assert.notEqual(space,'main');assert.equal(a.run('data.transactions.length'),0);
+ await a.run('data.transactions.push(quickRecord({amount:15,category:"Transport",method:"Cash",walletId:"general"}));update("Added")');
+ assert.equal(a.run('data.transactions[0].amount'),15);
+ await a.run('setCloudEnabled(true)');await a.run('syncCloud("push")');assert.equal(a.calls.filter(x=>x[1]==='PUT').length,0);
+ await a.run('renameSpace("Home")');assert.equal(a.run('spaceName()'),'Home');
+ await a.run('switchSpace("main")');assert.equal(a.run('data.transactions.length'),9);
+ await a.run('switchSpace('+JSON.stringify(space)+')');assert.equal(a.run('data.transactions.length'),1);
+ const b=make({db,account:'bob'});await b.run('loadAccount()');assert.equal(b.run('spaceList().length'),1);
+ await a.run('removeSpace()');assert.equal(a.run('spaceId'),'main');assert.equal(a.run('data.transactions.length'),9);assert.equal(a.run('spaceList().length'),1);
+ assert.equal(await a.run('ExpenseHubDevice.load(keyForSpace('+JSON.stringify(space)+'))'),null);
+});
+test('workspace deletion rejects stale financial revision and stale tabs cannot resurrect removed records',async()=>{
+ const db=new IDBFactory(),a=make({db,guest:true}),b=make({db,guest:true});
+ await a.run('loadAccount()');await a.run('createSpace("Shop")');const space=a.run('spaceId');
+ await b.run('loadAccount()');await b.run('switchSpace('+JSON.stringify(space)+')');
+ await a.run('data.transactions.push(quickRecord({amount:50,category:"Other",method:"UPI"}));update("Added")');
+ await b.run('removeSpace()');assert.equal(b.run('spaceId'),space);assert.match(b.els['#toast'].textContent,/changed in another tab/);
+ await a.run('removeSpace()');assert.equal(a.run('spaceId'),'main');
+ await b.run('data.transactions.push(quickRecord({amount:60,category:"Other",method:"UPI"}));update("Added")');
+ assert.equal(b.run('data.transactions.length'),0);assert.equal(await b.run('ExpenseHubDevice.load(keyForSpace('+JSON.stringify(space)+'))'),null);
+});
+test('quick expense enforces valid inputs, optional description, wallet references and selected workspace reports',async()=>{
+ const {run}=make({guest:true});await run('loadAccount()');
+ const record=run('quickRecord({amount:"15.25",category:"Transport",method:"UPI",walletId:"general"})');
+ assert.equal(record.name,'Transport');assert.equal(record.amount,15.25);assert.equal(record.type,'expense');
+ for(const expr of ['{amount:0,category:"Other",method:"UPI"}','{amount:"1.234",category:"Other",method:"UPI"}','{amount:15,category:"Other",method:"UPI",walletId:"not-a-wallet"}','{amount:1,category:"Salary",method:"UPI"}'])assert.throws(()=>run('quickRecord('+expr+')'));
+ await run('data.transactions.push(quickRecord({amount:15,category:"Transport",method:"UPI",name:"Rickshaw"}));update("Saved")');assert.equal(run('data.transactions.length'),1);
+ assert.match(run('reportsPage()'),/Monthly transactions/);assert.match(run('reportsPage()'),/Print \/ save as PDF/);assert.match(run('csv(data.transactions)'),/Wallet,Note/);
+});
+
+test('successful sign-out clears visible account state before navigation while preserving local backups',async()=>{
+ const a=make();await a.run('loadAccount()');a.run('demo()');await settled(a.run);
+ await a.run('signOut()');assert.equal(a.run('ready'),false);assert.equal(a.run('accountKey'),'');assert.equal(a.run('data.transactions.length'),0);assert.equal(a.run('location.assigned'),'/login');
+ assert.equal((await a.run('ExpenseHubDevice.load("alice")')).data.transactions.length,9);
+});

@@ -1,13 +1,14 @@
-# ExpenseHub v3.2 production release checklist
+# ExpenseHub v3.3 production release checklist
 
 ## Before deploying
 - [ ] In v3.0, sign in to all accounts containing financial records and export JSON backups. Keep backups off GitHub.
-- [ ] Keep existing D1 database UUID in wrangler.toml and existing Worker secrets; v3.2 is schema compatible.
+- [ ] Keep existing D1 database UUID in wrangler.toml and existing Worker secrets; v3.3 is schema compatible.
 - [ ] Run npm ci, npm test, npm run check:bundle, npm audit; investigate reported problems before deployment.
 - [ ] Verify billing plan (Workers Free if you want no metered overage) and usage across the whole Cloudflare account; check D1 per-database and account limits. [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/) · [D1 limits](https://developers.cloudflare.com/d1/platform/limits/) · [Workers limits](https://developers.cloudflare.com/workers/platform/limits/).
 - [ ] Review actual support contact, retention and verification policies; privacy/terms are drafts to be reviewed by the operator. Confirm Google testing/public audience and Resend verified sender. Keep public signups limited until verified.
 
-## Smoke tests on the actual hosted v3.2
+## Smoke tests on the actual hosted v3.3
+- [ ] Follow the [guest, offline and workspace release checks](guest-release.md). Only the guest shell is cached, not account routes or financial API responses.
 - [ ] Signed-out root redirects to /welcome; public landing, sitemap, robots, privacy and terms work. Private dashboard requires sign-in.
 - [ ] Sign up with a new email, verify receipt, sign in, request password reset, sign in using new password, sign out. Test Google OAuth using a permitted Google account.
 - [ ] Two different accounts on the same browser must see only their own records. Check sign-out and back navigation. Use a second browser to test separate device storage and cloud permissions.
