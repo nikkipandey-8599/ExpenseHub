@@ -1,8 +1,8 @@
 import core from '../dist/server/index.js';
 import {configured,createAuth} from './auth.js';
 import {GUIDE_PATHS,INDEXABLE_PATHS} from '../shared/public-pages.js';
-const guestPaths=new Set(['/guest/','/guest/app.js','/guest/device.js','/guest/record-validation.js','/guest/style.css','/guest/icon.png','/guest/icon-512.png','/guest/manifest.json','/guest/sw.js']);
-const publicPaths=new Set(['/login','/reset-password','/auth-client.js','/style.css','/icon.png','/icon-512.png','/manifest.json','/sw.js','/privacy','/terms','/welcome','/reviews','/review-client.js','/robots.txt','/public-tools.js',...GUIDE_PATHS,...guestPaths]);
+const guestPaths=new Set(['/guest/','/guest/app.js','/guest/device.js','/guest/record-validation.js','/guest/style.css','/guest/fonts/dm-sans-400.woff','/guest/fonts/dm-sans-700.woff','/guest/icon.png','/guest/icon-512.png','/guest/manifest.json','/guest/sw.js']);
+const publicPaths=new Set(['/login','/reset-password','/auth-client.js','/style.css','/fonts/dm-sans-400.woff','/fonts/dm-sans-700.woff','/icon.png','/icon-512.png','/manifest.json','/sw.js','/privacy','/terms','/welcome','/reviews','/review-client.js','/robots.txt','/public-tools.js',...GUIDE_PATHS,...guestPaths]);
 const indexable=new Set(INDEXABLE_PATHS);
 const protectedPaths=new Set(['/','/app.js','/device.js','/record-validation.js','/api/account','/api/workspace']);
 const OLD_ORIGIN='https://expensehub-nikki.nikkipan848.workers.dev';

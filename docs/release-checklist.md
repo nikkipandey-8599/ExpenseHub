@@ -1,13 +1,13 @@
-# ExpenseHub v3.4 production release checklist
+# ExpenseHub v3.5 production release checklist
 
 ## Before deploying
 - [ ] In v3.0, sign in to all accounts containing financial records and export JSON backups. Keep backups off GitHub.
-- [ ] Keep existing D1 database UUID in wrangler.toml and existing Worker secrets; v3.4 is schema compatible.
+- [ ] Keep existing D1 database UUID in wrangler.toml and existing Worker secrets; v3.5 is schema compatible.
 - [ ] Run npm ci, npm test, npm run check:bundle, npm audit; investigate reported problems before deployment.
 - [ ] Verify billing plan (Workers Free if you want no metered overage) and usage across the whole Cloudflare account; check D1 per-database and account limits. [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/) · [D1 limits](https://developers.cloudflare.com/d1/platform/limits/) · [Workers limits](https://developers.cloudflare.com/workers/platform/limits/).
 - [ ] Review actual support contact, retention and verification policies; privacy/terms are drafts to be reviewed by the operator. Confirm Google testing/public audience and Resend verified sender. Keep public signups limited until verified.
 
-## Smoke tests on the actual hosted v3.4
+## Smoke tests on the actual hosted v3.5
 - [ ] Follow the [guest, offline and workspace release checks](guest-release.md). Only the guest shell is cached, not account routes or financial API responses.
 - [ ] Signed-out root redirects to /welcome; public landing, sitemap, robots, privacy and terms work. Private dashboard requires sign-in.
 - [ ] Sign up with a new email, verify receipt, sign in, request password reset, sign in using new password, sign out. Test Google OAuth using a permitted Google account.
@@ -20,6 +20,10 @@
 - [ ] Test Android/iPhone mobile layout, keyboard navigation, light/dark mode and installability in supported browsers; request persistent storage and verify graceful handling when browser denies it.
 - [ ] In signed-out context GET /api/account and GET /api/workspace must be unauthorized. Validate production cookie/CSRF handling and check logs for unexpected server errors; never paste secret or session values.
 - [ ] Check support-address rendering on legal pages, retention/deletion intake, and scope of personal information. Full account deletion uses verified support process; clear device or cloud record controls do not delete sign-in. Requests to delete the whole account need operator authorization and removal of financial/authentication records under the applicable retention policy.
+
+## Responsive UI and fonts
+- [ ] At 320, 360, 390, 430 and 768 CSS pixel widths, confirm no document-level horizontal scrolling, a compact landing header, visible guest CTA, and equal-width side-by-side example income and expense cards. Verify menu keyboard/touch access, all navigation links, login, review form, dashboard month selector, quick entry, transaction table scrolling and edit controls.
+- [ ] Check that DM Sans is loaded from the ExpenseHub origin and renders the rupee symbol. After the new guest service worker activates, revisit guest mode offline and confirm fonts and transaction entry remain available.
 
 ## Quick entry and reviews
 - [ ] In guest mode and signed-in mode, record a small UPI or cash expense using overview quick entry, confirm the active wallet and correct date, and check totals after reload. Simulate a failed save and confirm the draft remains.

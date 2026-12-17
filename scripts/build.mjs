@@ -3,9 +3,9 @@ import {readFile,writeFile,mkdir,rm,copyFile} from 'node:fs/promises';
 import {renderReviews} from '../shared/reviews.js';
 import {PUBLIC_GUIDES,renderGuide,guideDirectory} from '../shared/public-pages.js';
 const root=new URL('../',import.meta.url);
-const files={'/':'index.html','/privacy':'privacy.html','/terms':'terms.html','/login':'login.html','/reset-password':'login.html','/auth-client.js':'auth-client.js','/style.css':'style.css','/app.js':'app.js','/device.js':'device.js','/welcome':'welcome.html','/reviews':'reviews.html','/review-client.js':'review-client.js','/public-tools.js':'public-tools.js','/robots.txt':'robots.txt','/icon.png':'icon.png','/icon-512.png':'icon-512.png','/manifest.json':'manifest.json','/sw.js':'sw.js'};
-const types={'html':'text/html; charset=utf-8','css':'text/css; charset=utf-8','js':'text/javascript; charset=utf-8','png':'image/png','json':'application/manifest+json','txt':'text/plain; charset=utf-8'};
-const assets={}; for(const [path,file] of Object.entries(files)){const ext=file.split('.').at(-1);const bytes=await readFile(new URL('web/'+file,root));assets[path]={type:types[ext],binary:ext==='png',body:ext==='png'?bytes.toString('base64'):bytes.toString('utf8')}}
+const files={'/':'index.html','/privacy':'privacy.html','/terms':'terms.html','/login':'login.html','/reset-password':'login.html','/auth-client.js':'auth-client.js','/style.css':'style.css','/fonts/dm-sans-400.woff':'fonts/dm-sans-400.woff','/fonts/dm-sans-700.woff':'fonts/dm-sans-700.woff','/app.js':'app.js','/device.js':'device.js','/welcome':'welcome.html','/reviews':'reviews.html','/review-client.js':'review-client.js','/public-tools.js':'public-tools.js','/robots.txt':'robots.txt','/icon.png':'icon.png','/icon-512.png':'icon-512.png','/manifest.json':'manifest.json','/sw.js':'sw.js'};
+const types={'html':'text/html; charset=utf-8','css':'text/css; charset=utf-8','js':'text/javascript; charset=utf-8','png':'image/png','woff':'font/woff','json':'application/manifest+json','txt':'text/plain; charset=utf-8'};
+const assets={}; for(const [path,file] of Object.entries(files)){const ext=file.split('.').at(-1);const bytes=await readFile(new URL('web/'+file,root));const binary=['png','woff'].includes(ext);assets[path]={type:types[ext],binary,body:binary?bytes.toString('base64'):bytes.toString('utf8')}}
 assets['/welcome'].body=assets['/welcome'].body.replace('<!--GUIDE_DIRECTORY-->',guideDirectory());
 const reviews=JSON.parse(await readFile(new URL('shared/reviews.json',root),'utf8'));
 assets['/reviews'].body=assets['/reviews'].body.replace('<!--PUBLISHED_REVIEWS-->',()=>renderReviews(reviews));
@@ -14,7 +14,7 @@ const shared=await readFile(new URL('shared/records.js',root),'utf8');
 assets['/record-validation.js']={type:'text/javascript; charset=utf-8',binary:false,body:"(()=>{"+shared.replace(/export /g,'')+";globalThis.ExpenseHubValidate=validatePayload;})();"};
 // Guest shell is static and has a dedicated scope. It uses the same UI without exposing
 // authenticated account routes or caching private account HTML.
-for(const path of ['/style.css','/app.js','/device.js','/record-validation.js','/icon.png','/icon-512.png'])assets['/guest'+path]=assets[path];
+for(const path of ['/style.css','/fonts/dm-sans-400.woff','/fonts/dm-sans-700.woff','/app.js','/device.js','/record-validation.js','/icon.png','/icon-512.png'])assets['/guest'+path]=assets[path];
 assets['/guest/']={...assets['/'],body:assets['/'].body
  .replace('<html lang="en">','<html lang="en" data-mode="guest">')
  .replace('Personal finance tracker for your private account.','Local guest expense tracker for this browser.')
