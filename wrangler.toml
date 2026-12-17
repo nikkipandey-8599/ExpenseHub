@@ -1,0 +1,11 @@
+name = "expensehub-nikki"
+main = "worker/platform.js"
+compatibility_date = "2026-12-16"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+# Set the database UUID returned by: npx wrangler d1 create expensehub-db
+[[d1_databases]]
+binding = "DB"
+database_name = "expensehub-db"
+database_id = "00000000-0000-4000-8000-000000000000"
+migrations_dir = "migrations"

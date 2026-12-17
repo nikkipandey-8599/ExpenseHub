@@ -1,0 +1,7 @@
+PUBLIC_ORIGIN=http://localhost:8787
+BETTER_AUTH_SECRET=GENERATE_A_RANDOM_32_BYTE_OR_LONGER_SECRET
+GOOGLE_CLIENT_ID=your-google-oauth-client-id
+GOOGLE_CLIENT_SECRET=your-google-oauth-client-secret
+RESEND_API_KEY=your-resend-api-key
+EMAIL_FROM=ExpenseHub <auth@your-verified-domain.example>
+SUPPORT_EMAIL=support@your-domain.example

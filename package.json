@@ -1,0 +1,24 @@
+{
+  "name": "expensehub-cloudflare",
+  "version": "3.0.0",
+  "description": "",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "npm run build && node --test tests/*.test.mjs",
+    "dev": "npm run build && wrangler dev",
+    "deploy": "npm run build && wrangler deploy",
+    "db:local": "wrangler d1 migrations apply DB --local",
+    "db:remote": "wrangler d1 migrations apply DB --remote",
+    "check:bundle": "npm run build && wrangler deploy --dry-run --outdir .wrangler/dry-run"
+  },
+  "keywords": [],
+  "author": "",
+  "type": "module",
+  "dependencies": {
+    "better-auth": "1.7.30"
+  },
+  "devDependencies": {
+    "wrangler": "4.174.0"
+  },
+  "private": true
+}
