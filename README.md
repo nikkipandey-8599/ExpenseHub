@@ -9,7 +9,7 @@
 A calm, device-first expense tracker with no-account guest access, independent workspaces, budgets and goals.
 
 [![Live website](https://img.shields.io/badge/Live%20Website-ExpenseHub-7653A5?style=for-the-badge)](https://expensehub.noteshub.tech/)
-[![Version](https://img.shields.io/badge/Source-v3.7.0-7653A5?style=for-the-badge)](package.json)
+[![Version](https://img.shields.io/badge/Source-v3.7.1-7653A5?style=for-the-badge)](package.json)
 [![Cloudflare](https://img.shields.io/badge/Cloudflare-Workers-F38020?style=for-the-badge&logo=cloudflare)](https://workers.cloudflare.com)
 [![D1](https://img.shields.io/badge/Database-D1-F38020?style=for-the-badge)](https://developers.cloudflare.com/d1/)
 [![Better Auth](https://img.shields.io/badge/Auth-Better%20Auth-242424?style=for-the-badge)](https://better-auth.com)
@@ -26,7 +26,7 @@ A calm, device-first expense tracker with no-account guest access, independent w
 
 ExpenseHub is an independently developed personal finance tracker built for everyday income and expenses, especially Indian rupee (INR) transactions and methods such as UPI, cash and cards. It combines a mixed pastel interface, responsive navigation, light/dark modes and practical financial tools. It does not connect to banks, process payments or move money.
 
-**Release status:** v3.7.0 adds a starting balance setup and money pots, custom expense headings, wallet filters and spending reports, interactive charts, and an in-app installation control. The device-first design and v3.6 authentication, rate limits and privacy protections remain intact. Pull and deploy v3.7.0, then follow the [production checklist](docs/release-checklist.md). Source changes do not update production automatically.
+**Release status:** v3.7.1 fixes password-reset callback routing, verification retries and retry countdowns, with sanitized email-provider diagnostics. v3.7.0 adds a starting balance setup and money pots, custom expense headings, wallet filters and spending reports, interactive charts, and an in-app installation control. The device-first design and v3.6 authentication, rate limits and privacy protections remain intact. Pull and deploy v3.7.1, then follow the [production checklist](docs/release-checklist.md). Source changes do not update production automatically.
 
 ## Features
 
@@ -151,7 +151,7 @@ npm run db:remote
 npm run deploy
 ```
 
-For an **existing ExpenseHub deployment**, keep the configured database UUID and existing Worker secrets; v3.7.0 requires no new migrations beyond 0002 and 0003 from v3.6.0. Export a JSON backup before deploying the upgrade.
+For an **existing ExpenseHub deployment**, keep the configured database UUID and existing Worker secrets; v3.7.1 requires no new migrations beyond 0002 and 0003 from v3.6.0. Export a JSON backup before deploying the upgrade.
 
 ### 3. Authentication and email
 
@@ -235,7 +235,7 @@ ExpenseHub/
 
 ## Security and limitations
 
-Release verification (18 December 2026): **104 automated tests passed**, including the imported patch and independent regression checks. Review the release checklist for required live tests. This is a source-level verification, not a security/compliance certification. Encrypted backups and self-service account deletion are implemented. Device records remain unencrypted by the application; cloud data is not end-to-end encrypted. A real-browser smoke test could not run in the build environment because the Chromium executable was unavailable. Follow the release checklist and [guest release checks](docs/guest-release.md) on the actual deployed app.
+Release verification (18 December 2026): **109 automated tests passed**, including the imported patch and independent regression checks. Review the release checklist for required live tests. This is a source-level verification, not a security/compliance certification. Encrypted backups and self-service account deletion are implemented. Device records remain unencrypted by the application; cloud data is not end-to-end encrypted. A real-browser smoke test could not run in the build environment because the Chromium executable was unavailable. Follow the release checklist and [guest release checks](docs/guest-release.md) on the actual deployed app.
 
 - Cloudflare Turnstile validated server-side (fail-closed) on sign-up, password reset and verification resend; per-user cloud write throttle computed inside the existing compare-and-swap statement (no extra D1 query on success); account deletion with re-authentication and session revocation; password-encrypted backups.
 - Server-side session verification, origin validation, parameterized queries, per-account cloud records and revision checks.
@@ -266,3 +266,7 @@ Copyright © 2026 Nikki Pandey / ExpenseHub. Third-party packages retain their o
 [![GitHub stars](https://img.shields.io/github/stars/nikkipandey-8599/ExpenseHub?style=social)](https://github.com/nikkipandey-8599/ExpenseHub)
 
 </div>
+
+### Password reset troubleshooting
+
+Wait for the reset countdown and verify Turnstile before retrying. The server limits password-reset requests to three per minute per client IP. Check Resend Emails and the verified sending domain, and confirm `EMAIL_FROM` uses that domain. If needed, run `npx wrangler tail` while testing once; the Worker logs the provider HTTP status without logging email addresses, reset links or API keys. A generic reset response intentionally does not confirm whether an account exists or whether a message was delivered.

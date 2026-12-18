@@ -66,3 +66,69 @@ test('public-only fallback preserves origins and exact route allowlists, and rej
  assert.equal((await platform.fetch(req('/unknown'),env)).status,404);
  for(const invalid of ['not-an-origin','ftp://expensehub.example','https://expensehub.example/path','https://someone@expensehub.example'])assert.equal((await platform.fetch(req('/welcome'),{PUBLIC_ORIGIN:invalid})).status,503,invalid);
 });
+
+test('password reset email link supports mixed-case tokens, resets password once, revokes sessions and rejects cross-origin redirects',async()=>{
+ const env=makeEnv(),pending=[],calls=[],ctx={waitUntil(p){pending.push(p)}};
+ const oldFetch=globalThis.fetch;
+ globalThis.fetch=async(url,init)=>{
+  if(String(url).includes('siteverify'))return Response.json({success:true,hostname:'expensehub.example',action:'auth'});
+  assert.equal(url,'https://api.resend.com/emails');calls.push(JSON.parse(init.body));return Response.json({id:'mock-mail'});
+ };
+ try{
+  const email='reset@example.com',password='old-password-long-enough',newPassword='new-password-long-enough';
+  const up=await platform.fetch(req('/api/auth/sign-up/email',{name:'Reset test',email,password,turnstileToken:'valid-token'}),env,ctx);assert.equal(up.status,200);await Promise.all(pending);
+  env.DB.prepare('UPDATE user SET emailVerified=1 WHERE email=?').run(email);
+  const signed=await platform.fetch(req('/api/auth/sign-in/email',{email,password}),env,ctx);assert.equal(signed.status,200);
+  const cookie=signed.headers.getSetCookie().find(x=>x.includes('session_token=')).split(';')[0];
+  const body={email,redirectTo:origin+'/reset-password',turnstileToken:'valid-token'};
+  assert.equal((await platform.fetch(req('/api/auth/request-password-reset',{...body,redirectTo:'https://evil.example/reset-password'}),env,ctx)).status,403);
+  const response=await platform.fetch(req('/api/auth/request-password-reset',body),env,ctx);assert.equal(response.status,200);await Promise.all(pending);
+  assert.equal(calls.length,2);assert.equal(calls[1].to[0],email);assert.equal(calls[1].subject,'Reset your ExpenseHub password');
+  const link=new URL(calls[1].text.match(/https:\/\/[^\s]+/)[0]);assert.equal(link.origin,origin);
+  const original=link.pathname.split('/').at(-1);assert.match(original,/^[A-Za-z0-9]{24}$/);
+  // Seed a deterministic mixed-case token to exercise the Worker route even in the unlikely event the random token is all lowercase.
+  const token='AaBbCcDdEeFf001122334455';
+  env.DB.prepare('UPDATE verification SET identifier=? WHERE identifier=?').run('reset-password:'+token,'reset-password:'+original);
+  link.pathname='/api/auth/reset-password/'+token;
+  const crossLink=new URL(link);crossLink.searchParams.set('callbackURL','https://evil.example');assert.equal((await platform.fetch(new Request(crossLink),env,ctx)).status,403);
+  const callback=await platform.fetch(new Request(link),env,ctx);assert.ok([302,303].includes(callback.status),await callback.clone().text());const location=new URL(callback.headers.get('Location'));assert.equal(location.origin,origin);assert.equal(location.pathname,'/reset-password');assert.equal(location.searchParams.get('token'),token);
+  assert.equal((await platform.fetch(req('/api/auth/Reset-password/'+token),env,ctx)).status,404);
+  assert.equal((await platform.fetch(req('/api/auth/reset-password/'+token,{}),env,ctx)).status,404);
+  const reset=await platform.fetch(req('/api/auth/reset-password',{newPassword,token}),env,ctx);assert.equal(reset.status,200,await reset.clone().text());
+  assert.equal(await (await platform.fetch(req('/api/auth/get-session',null,{Cookie:cookie}),env,ctx)).json(),null);
+  assert.equal((await platform.fetch(req('/api/auth/reset-password',{newPassword:'another-strong-password',token}),env,ctx)).status,400);
+  assert.equal((await platform.fetch(req('/api/auth/sign-in/email',{email,password}),env,ctx)).status,401);
+  assert.equal((await platform.fetch(req('/api/auth/sign-in/email',{email,password:newPassword}),env,ctx)).status,200);
+ }finally{await Promise.all(pending);globalThis.fetch=oldFetch}
+});
+
+test('reset requests enforce 3 per minute, provide retry delay, and respond generically for unknown accounts',async()=>{
+ const env=makeEnv(),pending=[],calls=[],ctx={waitUntil(p){pending.push(p)}};
+ const oldFetch=globalThis.fetch;globalThis.fetch=async(url,init)=>{
+  if(String(url).includes('siteverify'))return Response.json({success:true,hostname:'expensehub.example',action:'auth'});
+  calls.push(JSON.parse(init.body));return Response.json({id:'mock-mail'});
+ };
+ try{
+  const email='existing@example.com';
+  assert.equal((await platform.fetch(req('/api/auth/sign-up/email',{name:'T',email,password:'long-test-password',turnstileToken:'valid'}),env,ctx)).status,200);await Promise.all(pending);calls.length=0;
+  const send=e=>platform.fetch(req('/api/auth/request-password-reset',{email:e,turnstileToken:'valid',redirectTo:origin+'/reset-password'}),env,ctx);
+  const one=await send(email),unknown=await send('missing@example.com');assert.equal(one.status,200);assert.equal(unknown.status,200);assert.deepEqual(await one.json(),await unknown.json());
+  assert.equal((await send(email)).status,200);const blocked=await send(email);assert.equal(blocked.status,429);assert.ok(Number(blocked.headers.get('X-Retry-After'))>0);await Promise.all(pending);assert.equal(calls.length,2);
+  env.DB.prepare('UPDATE rateLimit SET lastRequest=?').run(Date.now()-61000);
+  assert.equal((await send(email)).status,200);await Promise.all(pending);assert.equal(calls.length,3);
+ }finally{await Promise.all(pending);globalThis.fetch=oldFetch}
+});
+
+test('mail provider rejection is logged without recipient, secret or reset token and does not disclose account existence',async()=>{
+ const env=makeEnv(),pending=[],ctx={waitUntil(p){pending.push(p)}},errors=[];
+ const oldFetch=globalThis.fetch,oldError=console.error;
+ globalThis.fetch=async(url,init)=>String(url).includes('siteverify')?Response.json({success:true,hostname:'expensehub.example',action:'auth'}):Response.json({message:'PRIVATE_PROVIDER_RESPONSE'},{status:403});
+ console.error=(...args)=>errors.push(args);
+ try{
+  const email='private@example.com';
+  assert.equal((await platform.fetch(req('/api/auth/sign-up/email',{name:'T',email,password:'long-test-password',turnstileToken:'ok'}),env,ctx)).status,200);await Promise.all(pending);
+  const reset=await platform.fetch(req('/api/auth/request-password-reset',{email,turnstileToken:'ok',redirectTo:origin+'/reset-password'}),env,ctx);assert.equal(reset.status,200);await Promise.all(pending);
+  const publicBody=await reset.text();assert.doesNotMatch(publicBody,/PRIVATE_PROVIDER_RESPONSE|private@example.com/);
+  const logs=JSON.stringify(errors);assert.match(logs,/"status":403/);assert.doesNotMatch(logs,/private@example.com|PRIVATE_PROVIDER_RESPONSE|test-only|reset-password:/);
+ }finally{await Promise.all(pending);globalThis.fetch=oldFetch;console.error=oldError}
+});

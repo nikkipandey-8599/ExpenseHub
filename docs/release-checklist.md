@@ -1,4 +1,4 @@
-# ExpenseHub v3.7.0 production release checklist
+# ExpenseHub v3.7.1 production release checklist
 
 ## Before deploying
 - [ ] Before upgrading, sign in to all accounts containing financial records and export JSON backups. Keep backups off GitHub.
@@ -7,7 +7,7 @@
 - [ ] Verify billing plan (Workers Free if you want no metered overage) and usage across the whole Cloudflare account; check D1 per-database and account limits. [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/) · [D1 limits](https://developers.cloudflare.com/d1/platform/limits/) · [Workers limits](https://developers.cloudflare.com/workers/platform/limits/).
 - [ ] Review actual support contact, retention and verification policies; privacy/terms are drafts to be reviewed by the operator. Confirm Google testing/public audience and Resend verified sender. Keep public signups limited until verified.
 
-## Smoke tests on the actual hosted v3.7.0
+## Smoke tests on the actual hosted v3.7.1
 - [ ] Follow the [guest, offline and workspace release checks](guest-release.md). Only the guest shell is cached, not account routes or financial API responses.
 - [ ] Signed-out root redirects to /welcome; public landing, sitemap, robots, privacy and terms work. Private dashboard requires sign-in.
 - [ ] Sign up with a new email, verify receipt, sign in, request password reset, sign in using new password, sign out. Test Google OAuth using a permitted Google account.
@@ -61,3 +61,9 @@ This is a staged source upgrade, not a certification of production readiness or 
 - [ ] Enter a custom heading under Other and reuse it in a budget and reports; test JSON backup and CSV import with custom categories.
 - [ ] Hover, tap and keyboard-select chart bars and ring categories; verify amounts, legend and reduced-motion behavior.
 - [ ] Test Install app in Chrome/Edge and the manual Android/iOS instructions; confirm installed guest mode works offline after initial setup. Close older guest tabs or installed windows after deploying to allow the versioned service worker to activate.
+
+### Password reset smoke test (3.7.1)
+
+- [ ] Use a verified throwaway account. Request a reset once, confirm Resend reports delivery, click the emailed link, set a new password, verify the old password and session no longer work, and confirm that the reset link cannot reset again.
+- [ ] Verify retry countdown after HTTP 429, retry after a failed Turnstile challenge, and do not disable CAPTCHA or rate limits.
+- [ ] If the email never arrives, inspect Resend Emails and Domains and run `npx wrangler tail` while testing once. The Worker logs only sanitized provider rejection status or an unavailable message; never share email links, tokens, keys or request bodies.

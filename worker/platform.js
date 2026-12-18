@@ -119,7 +119,9 @@ export default {async fetch(request,env,ctx){
       return fail(503,'Account services are temporarily unavailable. Guest mode is still available.');
     }
     if(authPath){
-      if(!/^\/api\/auth\/[a-z0-9-]+(?:\/[a-z0-9-]+)*$/.test(url.pathname)||url.pathname==='/api/auth/delete-user/callback')return fail(404,'Not found');
+      // Better Auth generates case-sensitive alphanumeric reset tokens. Permit that exact GET callback, not arbitrary mixed-case auth routes.
+      const resetCallback=request.method==='GET'&&/^\/api\/auth\/reset-password\/[A-Za-z0-9]{24}$/.test(url.pathname);
+      if((!resetCallback&&!/^\/api\/auth\/[a-z0-9-]+(?:\/[a-z0-9-]+)*$/.test(url.pathname))||url.pathname==='/api/auth/delete-user/callback')return fail(404,'Not found');
       if(!['GET','POST'].includes(request.method))return fail(405,'Method not allowed');
       if(request.method==='POST'){try{request=await boundedAuthRequest(request)}catch{return fail(400,'Invalid request body')}if(!request)return fail(413,'Request too large')}
       if(request.method==='POST'&&TURNSTILE_PATHS.has(url.pathname)){const gate=await requireTurnstile(request,env,origin);if(gate.response)return gate.response;request=gate.request}
