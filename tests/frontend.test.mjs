@@ -7,12 +7,13 @@ import {IDBFactory} from 'fake-indexeddb';
 import {validatePayload,empty} from '../shared/records.js';
 const source=readFileSync(new URL('../web/app.js',import.meta.url),'utf8');
 const deviceSource=readFileSync(new URL('../web/device.js',import.meta.url),'utf8');
+const backupSource=readFileSync(new URL('../web/backup-crypto.js',import.meta.url),'utf8');
 const sampleRecord={id:'existing-1',name:'Existing expense',amount:18,type:'expense',category:'Other',method:'Cash',date:'2026-12-16'};
 function make({db=new IDBFactory(),clouds=new Map(),account='alice',guest=false}={}){
   const els={},storage={},calls=[];
   const mk=()=>({innerHTML:'',textContent:'',classList:{add(){},remove(){},toggle(){}},setAttribute(){},removeAttribute(){},listeners:{},addEventListener(type,fn){this.listeners[type]=fn},focus(){this.focused=true},scrollIntoView(){},showModal(){this.open=true},close(){this.open=false},dataset:{}});
   let offline=false;
-  const ctx={console,TextEncoder,FormData:class{},Intl,Date,Math,JSON,Number,String,Array,Set,indexedDB:db,ExpenseHubValidate:validatePayload,localStorage:{getItem:k=>storage[k],setItem:(k,v)=>storage[k]=v,removeItem:k=>delete storage[k]},document:{querySelector:s=>els[s]??(els[s]=mk()),querySelectorAll:()=>[],documentElement:{dataset:guest?{mode:'guest'}:{}},addEventListener(){}},location:{hash:'#overview',assign(v){this.assigned=v}},history:{replaceState(){}},window:{scrollTo(){},addEventListener(){}},navigator:{},crypto:webcrypto,setTimeout:()=>0,clearTimeout(){},fetch:async(url,opts)=>{
+  const ctx={console,TextEncoder,TextDecoder,Uint8Array,atob,btoa,FormData:class{},Intl,Date,Math,JSON,Number,String,Array,Set,indexedDB:db,ExpenseHubValidate:validatePayload,localStorage:{getItem:k=>storage[k],setItem:(k,v)=>storage[k]=v,removeItem:k=>delete storage[k]},document:{querySelector:s=>els[s]??(els[s]=mk()),querySelectorAll:()=>[],documentElement:{dataset:guest?{mode:'guest'}:{}},addEventListener(){}},location:{hash:'#overview',assign(v){this.assigned=v}},history:{replaceState(){}},window:{scrollTo(){},addEventListener(){}},navigator:{},crypto:webcrypto,setTimeout:()=>0,clearTimeout(){},fetch:async(url,opts)=>{
     calls.push([url,opts.method||'GET']);
     if(url==='/api/auth/sign-out')return {ok:!offline};
     if(url==='/api/workspace')return {ok:true,json:async()=>({accountKey:account})};
@@ -25,7 +26,7 @@ function make({db=new IDBFactory(),clouds=new Map(),account='alice',guest=false}
     }
     return {ok:true,json:async()=>JSON.parse(JSON.stringify(row))}
   }};
-  vm.createContext(ctx);vm.runInContext(deviceSource,ctx);
+  vm.createContext(ctx);vm.runInContext(deviceSource,ctx);vm.runInContext(backupSource,ctx);
   vm.runInContext(source.replace("go(location.hash.slice(1)||'overview');loadAccount();","go(location.hash.slice(1)||'overview');"),ctx);
   return {run:code=>vm.runInContext(code,ctx),storage,els,calls,clouds,offline:()=>offline=true,online:()=>offline=false,changeAccount:k=>account=k};
 }
@@ -148,4 +149,48 @@ test('keyboard skip link focuses app without changing the current section',async
  const {run,els}=make({guest:true});await run('loadAccount()');run('go("budgets")');
  let prevented=false;els['.skip-link'].listeners.click({preventDefault(){prevented=true}});
  assert.equal(prevented,true);assert.equal(els['#app'].focused,true);assert.equal(run('page'),'budgets');
+});
+
+// ---- production hardening: encrypted backups, erase on sign-out, CSV wallet + note round trip ----
+test('encrypted backup round-trips, rejects wrong password, tampering, weak passwords and absurd work factors',async()=>{
+ const {run}=make();await run('loadAccount()');
+ const B=run('ExpenseHubBackup'),payload={transactions:[sampleRecord],budgets:[],wallets:[],transfers:[],goals:[],recurring:[],version:1};
+ const file=await B.encryptBackup(payload,'correct horse battery staple',100000);
+ assert.equal(B.isEncrypted(file),true);assert.ok(!JSON.stringify(file).includes('Existing expense'));
+ assert.deepEqual(JSON.parse(JSON.stringify(await B.decryptBackup(file,'correct horse battery staple'))),payload);
+ await assert.rejects(()=>B.decryptBackup(file,'wrong password entirely'),/Wrong password/);
+ const flip=s=>s.slice(0,-6)+(s.at(-6)==='A'?'B':'A')+s.slice(-5);
+ await assert.rejects(()=>B.decryptBackup({...file,data:flip(file.data)},'correct horse battery staple'),/Wrong password or damaged/);
+ await assert.rejects(()=>B.decryptBackup({...file,kdf:{...file.kdf,iterations:100001}},'correct horse battery staple'),/Wrong password or damaged/);
+ await assert.rejects(()=>B.decryptBackup({...file,kdf:{...file.kdf,iterations:5e9}},'x'.repeat(12)),/Unsupported/);
+ await assert.rejects(()=>B.encryptBackup(payload,'short'),/at least 12/);
+ const a=await B.encryptBackup(payload,'correct horse battery staple',100000),b=await B.encryptBackup(payload,'correct horse battery staple',100000);
+ assert.notEqual(a.data,b.data);assert.notEqual(a.kdf.salt,b.kdf.salt);
+});
+test('CSV export/import preserves wallet and note, creates missing wallets, reuses existing and restores formula-looking text',async()=>{
+ const {run}=make();await run('loadAccount()');
+ run('data.wallets=[{id:"w1",name:"Cash box",kind:"Cash",opening:0}];data.transactions=[{id:"a",name:"Lunch, \\"quoted\\"",amount:120.5,date:"2026-12-16",type:"expense",category:"Food & Drinks",method:"Cash",walletId:"w1",note:"=SUM(A1) with, comma\\nand newline",demo:false},{id:"b",name:"Salary",amount:5000,date:"2026-12-01",type:"income",category:"Salary",method:"Bank transfer",walletId:"general",note:"",demo:false}]');
+ const text=run('csv(sortTx(data.transactions))');assert.match(text,/Wallet,Note/);
+ const same=run('importRows('+JSON.stringify(text)+')');
+ assert.equal(same.wallets.length,0);assert.equal(same.transactions.find(t=>t.amount===120.5).walletId,'w1');assert.equal(same.transactions.find(t=>t.amount===120.5).note,'=SUM(A1) with, comma\nand newline');assert.equal(same.transactions.find(t=>t.amount===5000).walletId,'general');
+ assert.equal(same.transactions.find(t=>t.amount===120.5).name,'Lunch, "quoted"');
+ // into an empty workspace the wallet is created once and shared by rows
+ const fresh=make();await fresh.run('loadAccount()');
+ const imp=fresh.run('importRows('+JSON.stringify(text+'\n"2026-12-17","Tea","expense","Food & Drinks",10,"Cash","cash box",""')+')');
+ assert.equal(imp.wallets.length,1);assert.equal(imp.wallets[0].name,'Cash box');assert.equal(new Set(imp.transactions.filter(t=>t.walletId!=='general').map(t=>t.walletId)).size,1);
+ // legacy 6-column files still import into General
+ const legacy=fresh.run('importRows("Date,Description,Type,Category,Amount (INR),Payment Method\\n2026-12-17,Tea,expense,Food & Drinks,10,UPI")');assert.equal(legacy.transactions[0].walletId,'general');assert.equal(legacy.wallets.length,0);
+ assert.throws(()=>fresh.run('importRows("Date,Description,Type,Category,Amount (INR),Payment Method,Wallet,Note\\n2026-12-17,Tea,expense,Food & Drinks,10,UPI,,"+"n".repeat(301))'),/Invalid row/);
+});
+test('erase-on-sign-out: wipes only the signed-out account on this device, after sign-out succeeds; off by default',async()=>{
+ const clouds=new Map(),db=new IDBFactory();
+ const a=make({db,clouds,account:'alice'});await a.run('loadAccount()');a.run('demo()');await settled(a.run);
+ const b=make({db,clouds,account:'bob'});await b.run('loadAccount()');b.run('demo()');await settled(b.run);
+ await a.run('signOut()');assert.equal((await a.run('ExpenseHubDevice.load("alice")')).data.transactions.length,9);       // default keeps records
+ const a2=make({db,clouds,account:'alice'});await a2.run('loadAccount()');
+ a2.offline();await a2.run('signOut(true)');assert.equal((await a2.run('ExpenseHubDevice.load("alice")')).data.transactions.length,9); // failed sign-out must not erase
+ a2.online();await a2.run('signOut(true)');
+ assert.equal(await a2.run('ExpenseHubDevice.load("alice")'),null);
+ assert.equal((await a2.run('ExpenseHubDevice.load("bob")')).data.transactions.length,9);                                  // other account untouched
+ const a3=make({db,clouds,account:'alice'});a3.storage['expensehub.eraseOnSignOut']='1';await a3.run('loadAccount()');a3.run('demo()');await settled(a3.run);await a3.run('signOut()');assert.equal(await a3.run('ExpenseHubDevice.load("alice")'),null);
 });

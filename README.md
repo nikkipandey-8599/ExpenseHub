@@ -9,7 +9,7 @@
 A calm, device-first expense tracker with no-account guest access, independent workspaces, budgets and goals.
 
 [![Live website](https://img.shields.io/badge/Live%20Website-ExpenseHub-7653A5?style=for-the-badge)](https://expensehub.noteshub.tech/)
-[![Version](https://img.shields.io/badge/Source-v3.5.1-7653A5?style=for-the-badge)](package.json)
+[![Version](https://img.shields.io/badge/Source-v3.6.0-7653A5?style=for-the-badge)](package.json)
 [![Cloudflare](https://img.shields.io/badge/Cloudflare-Workers-F38020?style=for-the-badge&logo=cloudflare)](https://workers.cloudflare.com)
 [![D1](https://img.shields.io/badge/Database-D1-F38020?style=for-the-badge)](https://developers.cloudflare.com/d1/)
 [![Better Auth](https://img.shields.io/badge/Auth-Better%20Auth-242424?style=for-the-badge)](https://better-auth.com)
@@ -26,7 +26,7 @@ A calm, device-first expense tracker with no-account guest access, independent w
 
 ExpenseHub is an independently developed personal finance tracker built for everyday income and expenses, especially Indian rupee (INR) transactions and methods such as UPI, cash and cards. It combines a mixed pastel interface, responsive navigation, light/dark modes and practical financial tools. It does not connect to banks, process payments or move money.
 
-**Release status:** v3.5.1 incorporates the reviewed production-readiness audit: bounded authentication requests, public/guest access during incomplete account configuration, validated backup restoration, a cloud-sync upload guard, keyboard and reduced-motion accessibility, and truthful WebApplication metadata. It retains v3.5 mobile navigation and self-hosted DM Sans, guest PWA, local workspaces, quick entry, allowance balance, resources, reviews and printable reports. Pull and deploy v3.5.1, then follow the [production checklist](docs/release-checklist.md). Source changes do not update production automatically.
+**Release status:** v3.6.0 incorporates the reviewed production hardening patch: password-encrypted backups, self-service account deletion with database-enforced record cleanup, server-verified Turnstile, per-account cloud write limits, CSV wallet/note support, maskable PWA icons, public asset caching and structured metadata. It retains v3.5 mobile navigation and self-hosted DM Sans, guest PWA, local workspaces, quick entry, allowance balance, resources, reviews and printable reports. Pull and deploy v3.6.0, then follow the [production checklist](docs/release-checklist.md). Source changes do not update production automatically.
 
 ## Features
 
@@ -37,6 +37,7 @@ ExpenseHub is an independently developed personal finance tracker built for ever
 | Payment-method breakdown | Recurring schedules | JSON backup and restore |
 | Six-month cash flow | Monthly spending insights | CSV import/export |
 | Search and category filters | Income remaining | Clear device/cloud records separately |
+| CSV with wallets and notes | Optional write limits per account | Encrypted backups, delete account |
 
 - Create, edit, delete, filter and export records in Indian rupees.
 - Track wallet opening balances and transfers without counting transfers as expenses or income.
@@ -47,6 +48,8 @@ ExpenseHub is an independently developed personal finance tracker built for ever
 - Start without an account in guest mode. Install the guest web app on supported browsers; after successful online caching, it can reopen offline. Signed-in startup still requires online account verification.
 - Quick-add today’s expenses directly from the dashboard with recent defaults, category and UPI/cash shortcuts, and keyboard entry. See allowance remaining when all recorded monthly income is marked Allowance.
 - Create, rename, switch and remove up to 12 extra local workspaces, each with its own records, budgets, wallets, transfers, goals and schedules.
+- Export plain or password-encrypted JSON backups (PBKDF2-SHA-256, 600,000 iterations, AES-256-GCM, in-browser; a lost password cannot be recovered) and transaction CSV including wallet and note. CSV import maps wallets by name and creates missing ones after confirmation.
+- Delete your account in Settings (password re-entry for email accounts, a session under 10 minutes old for Google), and optionally erase this browser's records on sign-out.
 - Export workspace transaction CSV or JSON, and print or save monthly reports as PDFs using the browser print dialog.
 - Use the public welcome page, terms and privacy notices. No advertising or third-party analytics tags run inside the application.
 
@@ -80,7 +83,7 @@ Public HTML includes per-page titles, descriptions, sharing metadata, canonical 
 
 Cloud sync is **off by default**, manual, and available only in the main signed-in workspace, not guest or additional workspaces. In Settings, enable it and select Sync now to upload local changes or retrieve cloud changes. Revision checks reject conflicting updates, including changes from other tabs. When both copies changed, export a backup and explicitly choose which copy to retain. Disable sync to stop using it, or separately clear the active cloud financial copy. Clearing local records does not erase cloud copies or records on other devices.
 
-Device storage is origin-specific and not application-encrypted. Browsers can remove stored data; private windows, switching domains, clearing site data or losing your device can make a local copy inaccessible. Back up regularly. Sign-out leaves records stored on the device; a privileged device user may inspect browser storage. Cloud data is not end-to-end encrypted. Full account deletion is currently handled through the operator's support email, not by the Clear device records button.
+Device storage is origin-specific and not application-encrypted. Browsers can remove stored data; private windows, switching domains, clearing site data or losing your device can make a local copy inaccessible. Back up regularly. Sign-out leaves records stored on the device unless you use “Sign out & erase device records” or enable “Erase on every sign-out” (unsynced records are lost); a privileged device user may inspect browser storage. Cloud data is not end-to-end encrypted. Use Settings → Delete account to delete the account and live cloud records; the app also attempts to erase this account’s local records on the current device. Other devices and provider backups are not erased automatically.
 
 ## Technology stack
 
@@ -144,7 +147,7 @@ npm run db:remote
 npm run deploy
 ```
 
-For an **existing ExpenseHub deployment**, keep the configured database UUID and existing Worker secrets; v3.5.1 does not add a database migration. Export a JSON backup before deploying the upgrade.
+For an **existing ExpenseHub deployment**, keep the configured database UUID and existing Worker secrets; v3.6.0 requires migrations 0002 and 0003 before deployment. Export a JSON backup before deploying the upgrade.
 
 ### 3. Authentication and email
 
@@ -161,6 +164,10 @@ Create a dedicated sending-only [Resend](https://resend.com) API key and verify 
 | `RESEND_API_KEY` | Resend sending-only API key |
 | `EMAIL_FROM` | Sender on verified domain |
 | `SUPPORT_EMAIL` | Actual monitored email displayed on legal notices |
+| `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile secret; sign-up, password-reset and verification-email requests fail closed (503) without it |
+| `TURNSTILE_SITE_KEY` | Public Turnstile site key (may be a Worker variable); the sign-in page cannot complete those actions without it |
+
+**Turnstile setup:** Cloudflare dashboard → Turnstile → Add widget, hostname = your production hostname (use the published dummy keys only on loopback for local tests), mode Managed. Put the secret in `TURNSTILE_SECRET_KEY` with `wrangler secret put` and the site key in `TURNSTILE_SITE_KEY`. The server requires the verified hostname to match `PUBLIC_ORIGIN` and the action to be `auth` in production. Published dummy keys are rejected on public hosts. Optional tuning variables: `WRITE_MIN_INTERVAL_MS` (default 2000) and `DAILY_WRITE_LIMIT` (default 300 cloud saves per account per UTC day).
 
 Set each using `npx wrangler secret put SECRET_NAME` and enter the value when requested. Generate and set a new auth secret without displaying it:
 
@@ -191,6 +198,7 @@ npm run dev
 ```bash
 git pull origin main
 npm ci
+npm run db:remote   # applies migrations 0002 and 0003 BEFORE deploying code
 npm test
 npm run check:bundle
 npm run deploy
@@ -223,8 +231,9 @@ ExpenseHub/
 
 ## Security and limitations
 
-Release verification (17 December 2026): **72/72 automated tests passed**, Worker dry-run bundle succeeded, and the dependency audit (including development dependencies) reported zero known vulnerabilities. This is a source-level verification, not a security/compliance certification. Encrypted backups, application-level device encryption and self-service account deletion are not implemented. A real-browser smoke test could not run in the build environment because the Chromium executable was unavailable. Follow the release checklist and [guest release checks](docs/guest-release.md) on the actual deployed app.
+Release verification (18 December 2026): **98 automated tests passed**, including the imported patch and independent regression checks. Review the release checklist for required live tests. This is a source-level verification, not a security/compliance certification. Encrypted backups and self-service account deletion are implemented. Device records remain unencrypted by the application; cloud data is not end-to-end encrypted. A real-browser smoke test could not run in the build environment because the Chromium executable was unavailable. Follow the release checklist and [guest release checks](docs/guest-release.md) on the actual deployed app.
 
+- Cloudflare Turnstile validated server-side (fail-closed) on sign-up, password reset and verification resend; per-user cloud write throttle computed inside the existing compare-and-swap statement (no extra D1 query on success); account deletion with re-authentication and session revocation; password-encrypted backups.
 - Server-side session verification, origin validation, parameterized queries, per-account cloud records and revision checks.
 - Password hashing, email verification, secure session cookies, logout and rate limiting.
 - Shared device/cloud payload validation, CSV formula neutralization and escaped transaction content.

@@ -73,5 +73,14 @@ globalThis.ExpenseHubDevice=(()=>{
       tx.onerror=()=>{};
     })}finally{db.close()}
   }
-  return {load,save,createSpace,removeSpace};
+  // Erase every record for one account (main workspace, extra workspaces, catalog).
+  async function wipeAccount(accountKey){
+    const db=await open();
+    try{return await new Promise((resolve,reject)=>{
+      const tx=db.transaction(STORE,'readwrite'),store=tx.objectStore(STORE),cur=store.openCursor();
+      cur.onsuccess=()=>{const c=cur.result;if(!c)return;const k=c.key,a=Array.isArray(k)?k:[k];if(k===accountKey||(a[0]==='account'&&a[1]===accountKey)||(a[0]==='catalog'&&a[1]==='account'&&a[2]===accountKey))c.delete();c.continue()};
+      tx.oncomplete=()=>resolve();tx.onabort=()=>reject(Error('Unable to erase device records.'));
+    })}finally{db.close()}
+  }
+  return {load,save,createSpace,removeSpace,wipeAccount};
 })();

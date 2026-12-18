@@ -1,13 +1,13 @@
-# ExpenseHub v3.5.1 production release checklist
+# ExpenseHub v3.6.0 production release checklist
 
 ## Before deploying
 - [ ] Before upgrading, sign in to all accounts containing financial records and export JSON backups. Keep backups off GitHub.
-- [ ] Keep existing D1 database UUID in wrangler.toml and existing Worker secrets; v3.5.1 is schema compatible.
+- [ ] Keep existing D1 database UUID in wrangler.toml and existing Worker secrets; apply both new migrations (0002 and 0003) before deployment.
 - [ ] Run npm ci, npm test, npm run check:bundle, npm audit; investigate reported problems before deployment.
 - [ ] Verify billing plan (Workers Free if you want no metered overage) and usage across the whole Cloudflare account; check D1 per-database and account limits. [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/) · [D1 limits](https://developers.cloudflare.com/d1/platform/limits/) · [Workers limits](https://developers.cloudflare.com/workers/platform/limits/).
 - [ ] Review actual support contact, retention and verification policies; privacy/terms are drafts to be reviewed by the operator. Confirm Google testing/public audience and Resend verified sender. Keep public signups limited until verified.
 
-## Smoke tests on the actual hosted v3.5.1
+## Smoke tests on the actual hosted v3.6.0
 - [ ] Follow the [guest, offline and workspace release checks](guest-release.md). Only the guest shell is cached, not account routes or financial API responses.
 - [ ] Signed-out root redirects to /welcome; public landing, sitemap, robots, privacy and terms work. Private dashboard requires sign-in.
 - [ ] Sign up with a new email, verify receipt, sign in, request password reset, sign in using new password, sign out. Test Google OAuth using a permitted Google account.
@@ -19,10 +19,15 @@
 - [ ] Test wallet totals, transfers, budgets, categories, savings goals, recurring schedules, CSV/JSON exports, large import rejection and bad restore data.
 - [ ] Test Android/iPhone mobile layout, keyboard navigation, light/dark mode and installability in supported browsers; request persistent storage and verify graceful handling when browser denies it.
 - [ ] In signed-out context GET /api/account and GET /api/workspace must be unauthorized. Validate production cookie/CSRF handling and check logs for unexpected server errors; never paste secret or session values.
-- [ ] Check support-address rendering on legal pages, retention/deletion intake, and scope of personal information. Full account deletion uses verified support process; clear device or cloud record controls do not delete sign-in. Requests to delete the whole account need operator authorization and removal of financial/authentication records under the applicable retention policy.
+- [ ] Check support-address rendering on legal pages, retention/deletion intake, and scope of personal information. Settings → Delete account removes the sign-in account, sessions and cloud records; clearing device or cloud records alone does not. Verify with a throwaway account only: wrong password is refused, correct password succeeds, the session is revoked, and a Google account signed in over 10 minutes ago is asked to re-authenticate.
+
+## Hardening release checks
+- [ ] Apply migrations `0002_write_throttle.sql` and `0003_account_deletion_integrity.sql` to production D1 before deploying; configure a Managed Turnstile widget restricted to the production hostname (never use dummy keys in production); set `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`; confirm the sign-up, forgot-password and resend widgets render and that requests without a token get 403.
+- [ ] Download an encrypted backup, restore it in a fresh workspace, and confirm a wrong password is refused. Export CSV, import into an empty workspace and confirm wallets and notes are preserved.
+- [ ] Install the app on Android; confirm the maskable icon is not clipped. After deploying a change, open guest mode twice and confirm the new service worker activates and old caches are removed.
 
 ## Audit regression checks
-- [ ] Authentication POST bodies above 32 KiB are rejected regardless of declared length; valid requests at the limit can reach authentication. Account records above the 512,000-byte sync limit are blocked before upload.
+- [ ] Authentication POST bodies above 32 KiB are rejected regardless of declared length; valid requests at the limit can reach authentication. Account records above the 1,800,000-byte sync limit are blocked before upload; rapid repeated saves return 429 with Retry-After.
 - [ ] Verify invalid backup versions, malformed wallets/transfers/goals/schedules, and cross-workspace changes are rejected before replacing records; valid backups require explicit confirmation. Keep exports outside the repository.
 - [ ] Confirm landing and guest shell remain available if account settings are missing in a **non-production test environment**; protected account routes must remain blocked. Do not remove secrets or disconnect the production database to test this.
 - [ ] Test the skip-to-content link without losing the current section; verify keyboard focus and reduced-motion behavior, including dark mode.

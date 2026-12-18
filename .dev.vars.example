@@ -5,3 +5,6 @@ GOOGLE_CLIENT_SECRET=your-google-oauth-client-secret
 RESEND_API_KEY=your-resend-api-key
 EMAIL_FROM=ExpenseHub <auth@your-verified-domain.example>
 SUPPORT_EMAIL=support@your-domain.example
+# Cloudflare Turnstile (use Cloudflare's published test keys locally; see README)
+TURNSTILE_SITE_KEY=1x00000000000000000000AA
+TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA

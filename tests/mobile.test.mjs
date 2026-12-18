@@ -63,7 +63,7 @@ test('accessible app dialog, keyboard skip target, reduced-motion and honest str
  assert.match(guest,/id="app" tabindex="-1"/);
  assert.match(guest,/aria-labelledby="modal-title"/);
  assert.match(css,/prefers-reduced-motion:reduce/);
- assert.match(landing,/itemtype="https:\/\/schema.org\/WebApplication"/);
- assert.match(landing,/itemprop="price" content="0"/);
+ assert.match(landing,/"@type":"WebApplication"/);
+ assert.match(landing,/"price":"0"/);
  assert.doesNotMatch(landing,/aggregateRating/);
 });
