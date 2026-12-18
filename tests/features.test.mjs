@@ -6,3 +6,10 @@ test('legacy records preserve previous unassigned data',()=>{const {walletId,not
 test('invalid wallet references and same-wallet transfers rejected',()=>{for(const x of [{...fixture(),wallets:[]},{...fixture(),transfers:[{...tr,to:'general'}]},{...fixture(),recurring:[{...r,walletId:'unknown'}]}])assert.equal(validatePayload(x),null)});
 test('invalid goals and schedules rejected',()=>{for(const x of [{...fixture(),goals:[{...g,saved:-1}]},{...fixture(),recurring:[{...r,nextDate:'2026-02-31'}]},{...fixture(),recurring:[{...r,frequency:'random'}]},{...fixture(),recurring:[{...r,anchorDay:0}]}])assert.equal(validatePayload(x),null)});
 test('duplicate wallets and malicious extra fields rejected or sanitized',()=>{assert.equal(validatePayload({...fixture(),wallets:[w,w]}),null);assert.equal(validatePayload({...fixture(),wallets:[{...w,owner_id:'other'}]}).wallets[0].owner_id,undefined)});
+
+test('custom category validation supports expenses, budgets and schedules but rejects undeclared or reserved names',()=>{
+ const custom='Family gifts';const f={...fixture(),customCategories:[custom],wallets:[{...w,kind:'Money pot'}],transactions:[{...t,category:custom}],budgets:[{...b,category:custom}],recurring:[{...r,category:custom}]};
+ const p=validatePayload(f);assert.equal(p.customCategories[0],custom);assert.equal(p.wallets[0].kind,'Money pot');assert.equal(p.transactions[0].category,custom);assert.equal(p.budgets[0].category,custom);assert.equal(p.recurring[0].category,custom);
+ for(const names of [[],['Salary'],['Other'],['food & drinks'],[custom,custom.toLowerCase()],['__custom__'],['x\n'],Array.from({length:51},(_,i)=>'Custom '+i)])assert.equal(validatePayload({...f,customCategories:names}),null);
+ assert.equal(validatePayload({...f,transactions:[{...t,type:'income',category:custom}]}),null);
+});

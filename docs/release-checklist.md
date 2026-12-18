@@ -1,4 +1,4 @@
-# ExpenseHub v3.6.0 production release checklist
+# ExpenseHub v3.7.0 production release checklist
 
 ## Before deploying
 - [ ] Before upgrading, sign in to all accounts containing financial records and export JSON backups. Keep backups off GitHub.
@@ -7,7 +7,7 @@
 - [ ] Verify billing plan (Workers Free if you want no metered overage) and usage across the whole Cloudflare account; check D1 per-database and account limits. [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/) · [D1 limits](https://developers.cloudflare.com/d1/platform/limits/) · [Workers limits](https://developers.cloudflare.com/workers/platform/limits/).
 - [ ] Review actual support contact, retention and verification policies; privacy/terms are drafts to be reviewed by the operator. Confirm Google testing/public audience and Resend verified sender. Keep public signups limited until verified.
 
-## Smoke tests on the actual hosted v3.6.0
+## Smoke tests on the actual hosted v3.7.0
 - [ ] Follow the [guest, offline and workspace release checks](guest-release.md). Only the guest shell is cached, not account routes or financial API responses.
 - [ ] Signed-out root redirects to /welcome; public landing, sitemap, robots, privacy and terms work. Private dashboard requires sign-in.
 - [ ] Sign up with a new email, verify receipt, sign in, request password reset, sign in using new password, sign out. Test Google OAuth using a permitted Google account.
@@ -54,3 +54,10 @@
 
 ## Release limitations
 This is a staged source upgrade, not a certification of production readiness or regulatory compliance. Automated tests do not replace real browser testing, independent security review or legal review. Existing cloud record retention, third-party account and service costs, and production deployment need operator verification. No real financial data should be entered until the smoke checks are complete.
+
+## Money pots and chart usability
+- [ ] In an empty test workspace, enter a starting balance once and split into multiple pots. Confirm the total and any unallocated remainder reconcile exactly; add spending to one pot and verify the other balances remain unchanged.
+- [ ] Split already-recorded wallet money via internal transfers; confirm the combined amount and income/expense totals do not change.
+- [ ] Enter a custom heading under Other and reuse it in a budget and reports; test JSON backup and CSV import with custom categories.
+- [ ] Hover, tap and keyboard-select chart bars and ring categories; verify amounts, legend and reduced-motion behavior.
+- [ ] Test Install app in Chrome/Edge and the manual Android/iOS instructions; confirm installed guest mode works offline after initial setup. Close older guest tabs or installed windows after deploying to allow the versioned service worker to activate.

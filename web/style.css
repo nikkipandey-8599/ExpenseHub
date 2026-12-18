@@ -206,3 +206,26 @@ textarea:focus-visible,summary:focus-visible{outline:3px solid var(--purple);out
 .skip-link:focus{transform:translateY(0);outline:3px solid var(--purple);outline-offset:2px}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
 .turnstile-box{min-height:65px;margin:4px 0 12px;display:flex;justify-content:center}.turnstile-box[hidden]{display:none}
+
+/* Starting balance and money pots */
+.money-setup{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:18px}
+.money-setup h2{font-size:20px;margin:0 0 4px}.money-setup p{margin:0;color:var(--sub);max-width:65ch}.money-setup button{flex-shrink:0}
+.stats>.money-setup{grid-column:span 2;margin:0}
+.wallet-summary{margin-bottom:20px}.wallet-total{font-size:clamp(28px,4vw,40px);font-weight:800;letter-spacing:-.05em;margin:3px 0 15px;overflow-wrap:anywhere}
+.wallet-summary-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));gap:10px}
+.wallet-mini{text-align:left;display:grid;gap:3px;min-width:0;border:1px solid var(--border);background:var(--lav);border-radius:12px;padding:12px;color:var(--ink)}
+.wallet-mini:hover,.wallet-mini:focus-visible{border-color:var(--purple)}.wallet-mini span,.wallet-mini strong{overflow-wrap:anywhere}.wallet-mini strong{font-size:21px}.wallet-mini small{color:var(--sub);font-size:12px}
+.pot-row{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto;align-items:end;gap:9px;margin:10px 0}.pot-row .form-label{margin:0}.pot-row .field{min-width:0;width:100%}.pot-remove{margin-bottom:1px}.allocation-summary{margin-top:14px;padding:12px;background:var(--lav);border-radius:10px;font-weight:650;font-variant-numeric:tabular-nums}
+.custom-category[hidden],#allocation-opening[hidden],.install-app[hidden]{display:none!important}.custom-category{margin-top:9px!important}
+.install-app{white-space:nowrap}.install-steps{padding-left:20px;display:grid;gap:12px;margin:16px 0;color:var(--sub)}
+/* Mouse, touch and keyboard chart inspection */
+.interactive-chart{min-width:0}.chart-control{appearance:none;color:inherit;font:inherit;border:0;background:transparent;padding:0;cursor:pointer}
+.bar-group.chart-control{height:100%;border-radius:8px;transition:background .18s}.bar-group.chart-control:hover,.bar-group.chart-selected{background:color-mix(in srgb,var(--lav) 55%,transparent)}
+.bar-group .bar{transform-origin:bottom;transition:transform .24s cubic-bezier(.2,.8,.25,1.3),filter .2s}.bar-group.chart-selected .bar{transform:scaleX(1.14);filter:saturate(1.2)}
+.chart-donut{position:relative;background:none!important;display:grid;place-items:center;overflow:visible}.chart-donut svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.chart-donut .donut-inner{position:relative;pointer-events:none;background:transparent}
+.donut-track,.donut-segment{fill:none;stroke-width:28}.donut-track{stroke:var(--border)}.donut-segment{cursor:pointer;transition:stroke-width .24s cubic-bezier(.2,.85,.25,1.3);pointer-events:stroke}.donut-segment.chart-selected{stroke-width:36}
+.legend-row.chart-control{width:100%;text-align:left;padding:5px 7px;border-radius:7px;min-height:34px}.legend-row.chart-selected,.legend-row.chart-control:hover{background:var(--lav)}
+.chart-detail{display:grid;gap:2px;margin-top:14px;background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:10px 12px;min-height:55px;overflow-wrap:anywhere}.chart-detail b{font-size:13px}.chart-detail span{font-size:13px;color:var(--sub)}
+@media(max-width:740px){.money-setup{align-items:stretch;flex-direction:column}.stats>.money-setup{grid-column:1/-1}.pot-row{grid-template-columns:minmax(0,1fr) minmax(0,.85fr) auto;gap:6px}.wallet-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.wallet-mini{padding:10px}.wallet-mini strong{font-size:18px}.install-app{font-size:13px}.chart-detail{min-height:0}}
+@media print{.chart-control{display:grid!important;pointer-events:none}.bar-group.chart-control{display:flex!important}.install-app,.money-setup{display:none!important}}

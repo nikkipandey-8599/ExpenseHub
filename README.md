@@ -9,7 +9,7 @@
 A calm, device-first expense tracker with no-account guest access, independent workspaces, budgets and goals.
 
 [![Live website](https://img.shields.io/badge/Live%20Website-ExpenseHub-7653A5?style=for-the-badge)](https://expensehub.noteshub.tech/)
-[![Version](https://img.shields.io/badge/Source-v3.6.0-7653A5?style=for-the-badge)](package.json)
+[![Version](https://img.shields.io/badge/Source-v3.7.0-7653A5?style=for-the-badge)](package.json)
 [![Cloudflare](https://img.shields.io/badge/Cloudflare-Workers-F38020?style=for-the-badge&logo=cloudflare)](https://workers.cloudflare.com)
 [![D1](https://img.shields.io/badge/Database-D1-F38020?style=for-the-badge)](https://developers.cloudflare.com/d1/)
 [![Better Auth](https://img.shields.io/badge/Auth-Better%20Auth-242424?style=for-the-badge)](https://better-auth.com)
@@ -26,7 +26,7 @@ A calm, device-first expense tracker with no-account guest access, independent w
 
 ExpenseHub is an independently developed personal finance tracker built for everyday income and expenses, especially Indian rupee (INR) transactions and methods such as UPI, cash and cards. It combines a mixed pastel interface, responsive navigation, light/dark modes and practical financial tools. It does not connect to banks, process payments or move money.
 
-**Release status:** v3.6.0 incorporates the reviewed production hardening patch: password-encrypted backups, self-service account deletion with database-enforced record cleanup, server-verified Turnstile, per-account cloud write limits, CSV wallet/note support, maskable PWA icons, public asset caching and structured metadata. It retains v3.5 mobile navigation and self-hosted DM Sans, guest PWA, local workspaces, quick entry, allowance balance, resources, reviews and printable reports. Pull and deploy v3.6.0, then follow the [production checklist](docs/release-checklist.md). Source changes do not update production automatically.
+**Release status:** v3.7.0 adds a starting balance setup and money pots, custom expense headings, wallet filters and spending reports, interactive charts, and an in-app installation control. The device-first design and v3.6 authentication, rate limits and privacy protections remain intact. Pull and deploy v3.7.0, then follow the [production checklist](docs/release-checklist.md). Source changes do not update production automatically.
 
 ## Features
 
@@ -40,6 +40,10 @@ ExpenseHub is an independently developed personal finance tracker built for ever
 | CSV with wallets and notes | Optional write limits per account | Encrypted backups, delete account |
 
 - Create, edit, delete, filter and export records in Indian rupees.
+- Set up a starting balance from Overview or choose **Wallets → Split balance**. Enter an unrecorded total once, name each virtual money pot, and any unallocated remainder is retained as its own wallet. If the funds are already recorded, select the existing wallet; allocation then uses internal transfers instead of creating new money. Pot spending changes only the selected wallet; the combined balance reflects all recorded funds, not just monthly income.
+- Select **Other** and enter a custom heading, or choose **New custom category**. Custom expense categories are reusable within the current workspace in entries, budgets, reports and CSV. JSON backups preserve all wallet openings, transfers and custom categories; CSV is transaction-only.
+- Tap, hover or keyboard-focus a monthly chart bar or spending category to see exact amounts and percentages.
+- Use **Install app** in the workspace bar; when the browser does not provide an install prompt, platform-specific manual instructions appear. Signed-in and guest workspaces remain separate.
 - Track wallet opening balances and transfers without counting transfers as expenses or income.
 - Record due recurring schedules **when you pay or receive them**; they do not automatically charge or send notifications.
 - Create savings goals with manual progress updates.
@@ -147,7 +151,7 @@ npm run db:remote
 npm run deploy
 ```
 
-For an **existing ExpenseHub deployment**, keep the configured database UUID and existing Worker secrets; v3.6.0 requires migrations 0002 and 0003 before deployment. Export a JSON backup before deploying the upgrade.
+For an **existing ExpenseHub deployment**, keep the configured database UUID and existing Worker secrets; v3.7.0 requires no new migrations beyond 0002 and 0003 from v3.6.0. Export a JSON backup before deploying the upgrade.
 
 ### 3. Authentication and email
 
@@ -231,7 +235,7 @@ ExpenseHub/
 
 ## Security and limitations
 
-Release verification (18 December 2026): **98 automated tests passed**, including the imported patch and independent regression checks. Review the release checklist for required live tests. This is a source-level verification, not a security/compliance certification. Encrypted backups and self-service account deletion are implemented. Device records remain unencrypted by the application; cloud data is not end-to-end encrypted. A real-browser smoke test could not run in the build environment because the Chromium executable was unavailable. Follow the release checklist and [guest release checks](docs/guest-release.md) on the actual deployed app.
+Release verification (18 December 2026): **104 automated tests passed**, including the imported patch and independent regression checks. Review the release checklist for required live tests. This is a source-level verification, not a security/compliance certification. Encrypted backups and self-service account deletion are implemented. Device records remain unencrypted by the application; cloud data is not end-to-end encrypted. A real-browser smoke test could not run in the build environment because the Chromium executable was unavailable. Follow the release checklist and [guest release checks](docs/guest-release.md) on the actual deployed app.
 
 - Cloudflare Turnstile validated server-side (fail-closed) on sign-up, password reset and verification resend; per-user cloud write throttle computed inside the existing compare-and-swap statement (no extra D1 query on success); account deletion with re-authentication and session revocation; password-encrypted backups.
 - Server-side session verification, origin validation, parameterized queries, per-account cloud records and revision checks.

@@ -34,7 +34,7 @@ async function settled(run){for(let i=0;i<100;i++){if(!run('syncBusy'))return;aw
 test('new accounts default to device only, sample data stays local and survives reload',async()=>{
   const {run,storage,calls}=make();await run('loadAccount()');assert.equal(run('ready'),true);assert.equal(run('deviceState.enabled'),false);run('demo()');await settled(run);
   assert.equal(run('total("income")'),13500);assert.equal(run('total("expense")'),4259);assert.equal(run('total("income")-total("expense")'),9241);assert.equal(run('spent("Shopping")'),1200);
-  assert.match(run('breakdown()'),/conic-gradient/);assert.match(run('overview()'),/Daily average spending/);assert.equal(run('deviceState.dirty'),true);assert.equal(storage['expensehub.v1'],undefined);
+  assert.match(run('breakdown()'),/donut-segment/);assert.match(run('overview()'),/Daily average spending/);assert.equal(run('deviceState.dirty'),true);assert.equal(storage['expensehub.v1'],undefined);
   assert.equal(calls.filter(c=>c[1]==='PUT').length,0);await run('loadAccount()');assert.equal(run('total("income")'),13500);assert.equal(calls.filter(c=>c[0]==='/api/account').length,1);
 });
 test('escape transaction HTML and neutralize dangerous CSV formula',async()=>{const {run}=make();await run('loadAccount()');assert.equal(run('esc("<script>x</script>")'),'&lt;script&gt;x&lt;/script&gt;');const output=run('csv([{date:"2026-12-16",name:"  =1+2",type:"expense",category:"Other",amount:1,method:"UPI"}])');assert.ok(output.includes("'  =1+2"));});
@@ -193,4 +193,43 @@ test('erase-on-sign-out: wipes only the signed-out account on this device, after
  assert.equal(await a2.run('ExpenseHubDevice.load("alice")'),null);
  assert.equal((await a2.run('ExpenseHubDevice.load("bob")')).data.transactions.length,9);                                  // other account untouched
  const a3=make({db,clouds,account:'alice'});a3.storage['expensehub.eraseOnSignOut']='1';await a3.run('loadAccount()');a3.run('demo()');await settled(a3.run);await a3.run('signOut()');assert.equal(await a3.run('ExpenseHubDevice.load("alice")'),null);
+});
+
+test('money pots allocate a new opening balance exactly once and require spending source',async()=>{
+ const a=make({guest:true});await a.run('loadAccount()');
+ assert.match(a.run('overview()'),/Set up starting balance/);
+ const expr='allocationPlan({source:"new",total:"19000",accountName:"Bank",pots:[{name:"Family",amount:"13000"},{name:"Personal",amount:"5000"}]})';
+ const plan=a.run(expr);assert.equal(plan.remaining,1000);assert.equal(plan.wallets.length,3);assert.equal(plan.transfers.length,0);
+ await a.run('data.wallets.push(...('+expr+').wallets);update("Saved")');
+ assert.equal(a.run('walletTotal()'),19000);assert.equal(a.run('total("income")'),0);
+ assert.throws(()=>a.run('quickRecord({amount:1,category:"Other",method:"UPI"})'),/pot/);
+ await a.run('data.transactions.push(quickRecord({amount:500,category:"Transport",method:"UPI",walletId:data.wallets[1].id}));update("Saved")');
+ assert.equal(a.run('walletBalance(data.wallets[0])'),13000);assert.equal(a.run('walletBalance(data.wallets[1])'),4500);assert.equal(a.run('walletTotal()'),18500);
+ assert.match(a.run('walletSummary()'),/₹18,500/);assert.match(a.run('walletSpendingReport()'),/₹500/);
+ a.run('walletFilter=data.wallets[0].id');assert.equal(a.run('filtered().length'),0);a.run('walletFilter=data.wallets[1].id');assert.equal(a.run('filtered().length'),1);
+ await a.run('loadAccount()');assert.equal(a.run('walletTotal()'),18500);assert.equal(a.calls.length,0);
+});
+test('money pots split existing wallet through internal transfers without changing recorded total',async()=>{
+ const a=make();await a.run('loadAccount()');await a.run('data.wallets=[{id:"bank",name:"Bank",kind:"Bank",opening:19000}];update("Saved")');
+ const expr='allocationPlan({source:"bank",pots:[{name:"Family",amount:13000},{name:"Personal",amount:5000}]})';
+ const plan=a.run(expr);assert.equal(plan.wallets.every(w=>w.opening===0),true);assert.equal(plan.transfers.length,2);assert.equal(plan.remaining,1000);
+ await a.run('const allocated='+expr+';data.wallets.push(...allocated.wallets);data.transfers.push(...allocated.transfers);update("Saved")');
+ assert.equal(a.run('walletTotal()'),19000);assert.equal(a.run('walletBalance(data.wallets[0])'),1000);assert.equal(a.run('total("expense")'),0);assert.equal(a.run('total("income")'),0);
+});
+test('money pot setup refuses over-allocation, duplicate names, invalid precision and sample records',async()=>{
+ const a=make({guest:true});await a.run('loadAccount()');
+ for(const pots of [[{name:'One',amount:100.01}],[{name:'One',amount:50},{name:'one',amount:50}],[{name:'One',amount:0.001}],[{name:'General',amount:20}]])assert.throws(()=>a.run('allocationPlan({source:"new",total:100,accountName:"Bank",pots:'+JSON.stringify(pots)+'})'));
+ assert.equal(a.run('data.wallets.length'),0);a.run('demo()');await settled(a.run);assert.throws(()=>a.run('allocationPlan({source:"new",total:100,accountName:"Bank",pots:[{name:"One",amount:20}]})'),/sample/);
+});
+test('custom expense category created through Other is retained, totals and CSV use the same heading',async()=>{
+ const a=make({guest:true});await a.run('loadAccount()');
+ await a.run('const custom=quickRecord({amount:60,category:"Other",customCategory:"Family gifts",method:"UPI"});rememberCategory(custom.category);data.transactions.push(custom);update("Saved")');
+ assert.equal(a.run('data.customCategories[0]'),'Family gifts');assert.equal(a.run('spent("Family gifts")'),60);assert.match(a.run('breakdown()'),/Family gifts/);assert.match(a.run('quickEntry()'),/Family gifts/);assert.match(a.run('chart()'),/data-chart-value/);
+ const csv=a.run('csv(data.transactions)'); const fresh=make({guest:true});await fresh.run('loadAccount()');const imported=fresh.run('importRows('+JSON.stringify(csv)+')');assert.equal(imported.transactions[0].category,'Family gifts');assert.equal(imported.customCategories[0],'Family gifts');
+ assert.throws(()=>a.run('customCategory("__custom__","Salary")'));assert.throws(()=>a.run('customCategory("__custom__","")'));
+ await a.run('loadAccount()');assert.equal(a.run('data.customCategories[0]'),'Family gifts');
+});
+test('chart selections expose exact amounts through accessible controls and install UI is available',async()=>{
+ const a=make({guest:true});await a.run('loadAccount()');a.run('demo()');await settled(a.run);
+ assert.match(a.run('chart()'),/aria-pressed="false"/);assert.match(a.run('chart()'),/Income ₹13,500 · Expenses ₹4,259/);assert.match(a.run('breakdown()'),/₹1,200 · 28.2%/);assert.match(a.run('workspaceBar()'),/Install app/);await a.run('requestInstall()');assert.match(a.els['#modal-content'].innerHTML,/Add to Home Screen/);
 });
