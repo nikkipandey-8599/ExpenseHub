@@ -2,7 +2,7 @@
 // are never intercepted. Cache name is content-versioned by the build.
 const CACHE='eh-guest-shell-__VERSION__';
 const PREFIX='eh-guest-shell-';
-const PATHS=['/guest/','/guest/style.css','/guest/fonts/dm-sans-400.woff','/guest/fonts/dm-sans-700.woff','/guest/app.js','/guest/device.js','/guest/backup-crypto.js','/guest/record-validation.js','/guest/icon.png','/guest/icon-512.png','/guest/icon-maskable-192.png','/guest/icon-maskable-512.png','/guest/manifest.json'];
+const PATHS=['/guest/','/guest/style.css','/guest/fonts/dm-sans-400.woff','/guest/fonts/dm-sans-700.woff','/guest/app.js','/guest/smart.js','/guest/fonts/manrope-700.woff','/guest/device.js','/guest/backup-crypto.js','/guest/record-validation.js','/guest/icon.png','/guest/icon-512.png','/guest/icon-maskable-192.png','/guest/icon-maskable-512.png','/guest/manifest.json'];
 const ALLOWED=new Set(PATHS);
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const cache=await caches.open(CACHE);

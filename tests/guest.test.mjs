@@ -9,7 +9,7 @@ const DB=new DatabaseSync(':memory:');
 DB.exec(readFileSync(new URL('../migrations/0001_auth.sql',import.meta.url),'utf8'));
 const env={DB,PUBLIC_ORIGIN:origin,BETTER_AUTH_SECRET:'a-test-secret-not-for-production-000000000',GOOGLE_CLIENT_ID:'test',GOOGLE_CLIENT_SECRET:'test',RESEND_API_KEY:'test',EMAIL_FROM:'test@example.com',SUPPORT_EMAIL:'support@example.com'};
 const req=(path,init={})=>platform.fetch(new Request(origin+path,init),env);
-const assets=['/guest/','/guest/style.css','/guest/fonts/dm-sans-400.woff','/guest/fonts/dm-sans-700.woff','/guest/app.js','/guest/device.js','/guest/backup-crypto.js','/guest/record-validation.js','/guest/icon.png','/guest/icon-512.png','/guest/icon-maskable-192.png','/guest/icon-maskable-512.png','/guest/manifest.json'];
+const assets=['/guest/','/guest/style.css','/guest/fonts/dm-sans-400.woff','/guest/fonts/dm-sans-700.woff','/guest/app.js','/guest/smart.js','/guest/fonts/manrope-700.woff','/guest/device.js','/guest/backup-crypto.js','/guest/record-validation.js','/guest/icon.png','/guest/icon-512.png','/guest/icon-maskable-192.png','/guest/icon-maskable-512.png','/guest/manifest.json'];
 test('guest shell and exact offline assets are public, but private root, scripts and APIs retain authentication',async()=>{
  const redirect=await req('/guest');assert.equal(redirect.status,308);assert.equal(redirect.headers.get('Location'),origin+'/guest/');
  const r=await req('/guest/');assert.equal(r.status,200);assert.match(r.headers.get('X-Robots-Tag'),/noindex/);

@@ -9,7 +9,7 @@
 A calm, device-first expense tracker with no-account guest access, independent workspaces, budgets and goals.
 
 [![Live website](https://img.shields.io/badge/Live%20Website-ExpenseHub-7653A5?style=for-the-badge)](https://expensehub.noteshub.tech/)
-[![Version](https://img.shields.io/badge/Source-v3.7.1-7653A5?style=for-the-badge)](package.json)
+[![Version](https://img.shields.io/badge/Source-v3.8.0-7653A5?style=for-the-badge)](package.json)
 [![Cloudflare](https://img.shields.io/badge/Cloudflare-Workers-F38020?style=for-the-badge&logo=cloudflare)](https://workers.cloudflare.com)
 [![D1](https://img.shields.io/badge/Database-D1-F38020?style=for-the-badge)](https://developers.cloudflare.com/d1/)
 [![Better Auth](https://img.shields.io/badge/Auth-Better%20Auth-242424?style=for-the-badge)](https://better-auth.com)
@@ -26,7 +26,7 @@ A calm, device-first expense tracker with no-account guest access, independent w
 
 ExpenseHub is an independently developed personal finance tracker built for everyday income and expenses, especially Indian rupee (INR) transactions and methods such as UPI, cash and cards. It combines a mixed pastel interface, responsive navigation, light/dark modes and practical financial tools. It does not connect to banks, process payments or move money.
 
-**Release status:** v3.7.1 fixes password-reset callback routing, verification retries and retry countdowns, with sanitized email-provider diagnostics. v3.7.0 adds a starting balance setup and money pots, custom expense headings, wallet filters and spending reports, interactive charts, and an in-app installation control. The device-first design and v3.6 authentication, rate limits and privacy protections remain intact. Pull and deploy v3.7.1, then follow the [production checklist](docs/release-checklist.md). Source changes do not update production automatically.
+**Release status:** v3.8.0 introduces local smart import, spending calendar, weekly recaps, shared bills and a redesigned responsive dashboard. v3.7.1 fixes password-reset callback routing, verification retries and retry countdowns, with sanitized email-provider diagnostics. v3.7.0 adds a starting balance setup and money pots, custom expense headings, wallet filters and spending reports, interactive charts, and an in-app installation control. The device-first design and v3.6 authentication, rate limits and privacy protections remain intact. Pull and deploy v3.8.0, then follow the [production checklist](docs/release-checklist.md). Source changes do not update production automatically.
 
 ## Features
 
@@ -82,6 +82,15 @@ Seven public resources require no sign-in. The budget, savings and subscription 
 Public HTML includes per-page titles, descriptions, sharing metadata, canonical links, internal navigation, and a dynamic ten-URL sitemap. The private dashboard and account APIs are excluded. See the [custom domain and Search Console guide](docs/custom-domain-seo.md). Indexing and rankings are not guaranteed.
 
 ## Storage and privacy
+
+### Smart tracking in v3.8.0
+
+- **Scan / import:** English PNG/JPEG/WebP screenshots up to 10 MB, pasted payment text, and supported text-based PDFs up to 20 MB / 50 pages. Review editable candidate rows and select a wallet; possible duplicates start unchecked. Ambiguous statement rows are skipped. Locked/scanned PDFs and automatic SMS or bank access are not supported.
+- **Calendar & weekly recap:** daily spending and scheduled due dates, plus a rolling seven-day summary with category totals and average spending.
+- **Shared bills:** track receivable/payable shares, equal or manually specified amounts, and settlement. Actual payments must be recorded separately; there is no shared online ledger or money movement.
+- **Upcoming schedules:** in-app due/overdue list, not background push alerts or automatic transactions.
+- **Design:** self-hosted Manrope headings and DM Sans labels; contrasting lavender, blue, coral and deep purple; responsive cards and accessible, reduced-motion-aware animations.
+- **Deployment:** local reader engines are pinned npm dependencies and built into the Cloudflare static assets binding `READERS`. No additional secret, API key, AI service, database migration or paid service is required by this feature. The first file scan needs an internet connection to download reader assets; subsequent offline file recognition is not guaranteed. Standard guest entry works offline after setup. Static reader asset and Worker request usage still depend on plan limits. Before upgrading, export a backup and close all old guest tabs/PWA windows to activate the latest schema and cache.
 
 **Your financial records are stored on your device by default.** The browser uses IndexedDB and separates records by guest mode, verified account and workspace. Guest mode does not require sign-in and makes no account API requests. Guest and account records are not automatically merged. A person who can access the same browser can open guest workspaces. Additional workspaces stay local; back up each separately. Sign-in, session and password information still reside in Cloudflare D1. Existing cloud records are downloaded once when an account first opens v3.1 on a device, and are not deleted or overwritten automatically.
 
@@ -151,7 +160,7 @@ npm run db:remote
 npm run deploy
 ```
 
-For an **existing ExpenseHub deployment**, keep the configured database UUID and existing Worker secrets; v3.7.1 requires no new migrations beyond 0002 and 0003 from v3.6.0. Export a JSON backup before deploying the upgrade.
+For an **existing ExpenseHub deployment**, keep the configured database UUID and existing Worker secrets; v3.8.0 requires no new migrations beyond 0002 and 0003 from v3.6.0. Export a JSON backup before deploying the upgrade.
 
 ### 3. Authentication and email
 

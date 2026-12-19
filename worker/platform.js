@@ -1,15 +1,17 @@
 import core from '../dist/server/index.js';
 import {configured,createAuth} from './auth.js';
 import {GUIDE_PATHS,INDEXABLE_PATHS} from '../shared/public-pages.js';
-const guestPaths=new Set(['/guest/','/guest/app.js','/guest/device.js','/guest/backup-crypto.js','/guest/record-validation.js','/guest/style.css','/guest/fonts/dm-sans-400.woff','/guest/fonts/dm-sans-700.woff','/guest/icon.png','/guest/icon-512.png','/guest/icon-maskable-192.png','/guest/icon-maskable-512.png','/guest/manifest.json','/guest/sw.js']);
-const publicPaths=new Set(['/login','/reset-password','/auth-client.js','/style.css','/fonts/dm-sans-400.woff','/fonts/dm-sans-700.woff','/icon.png','/icon-512.png','/icon-maskable-192.png','/icon-maskable-512.png','/manifest.json','/sw.js','/privacy','/terms','/welcome','/reviews','/review-client.js','/robots.txt','/public-tools.js',...GUIDE_PATHS,...guestPaths]);
+const guestPaths=new Set(['/guest/','/guest/app.js','/guest/smart.js','/guest/fonts/manrope-700.woff','/guest/device.js','/guest/backup-crypto.js','/guest/record-validation.js','/guest/style.css','/guest/fonts/dm-sans-400.woff','/guest/fonts/dm-sans-700.woff','/guest/icon.png','/guest/icon-512.png','/guest/icon-maskable-192.png','/guest/icon-maskable-512.png','/guest/manifest.json','/guest/sw.js']);
+const publicPaths=new Set(['/login','/reset-password','/auth-client.js','/style.css','/fonts/dm-sans-400.woff','/fonts/dm-sans-700.woff','/fonts/manrope-700.woff','/icon.png','/icon-512.png','/icon-maskable-192.png','/icon-maskable-512.png','/manifest.json','/sw.js','/privacy','/terms','/welcome','/reviews','/review-client.js','/robots.txt','/public-tools.js',...GUIDE_PATHS,...guestPaths]);
 const indexable=new Set(INDEXABLE_PATHS);
-const STATIC_CACHE=new Set(['/style.css','/fonts/dm-sans-400.woff','/fonts/dm-sans-700.woff','/icon.png','/icon-512.png','/icon-maskable-192.png','/icon-maskable-512.png','/public-tools.js','/review-client.js']);
+const STATIC_CACHE=new Set(['/style.css','/fonts/dm-sans-400.woff','/fonts/dm-sans-700.woff','/fonts/manrope-700.woff','/icon.png','/icon-512.png','/icon-maskable-192.png','/icon-maskable-512.png','/public-tools.js','/review-client.js']);
 const ldJson=o=>'<script type="application/ld+json">'+JSON.stringify(o).replace(/</g,'\\u003c')+'</script>';
-const protectedPaths=new Set(['/','/app.js','/device.js','/backup-crypto.js','/record-validation.js','/api/account','/api/workspace']);
+const protectedPaths=new Set(['/','/app.js','/smart.js','/device.js','/backup-crypto.js','/record-validation.js','/api/account','/api/workspace']);
 const OLD_ORIGIN='https://expensehub-nikki.nikkipan848.workers.dev';
 const NEW_ORIGIN='https://expensehub.noteshub.tech';
 const security={'Cache-Control':'no-store, private','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Strict-Transport-Security':'max-age=31536000','Permissions-Policy':'camera=(), microphone=(), geolocation=(), payment=()','Content-Security-Policy':"default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self'; manifest-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'"};
+const readerFiles=new Set(['tesseract.min.js','worker.min.js','tesseract-core-lstm.wasm.js','tesseract-core-lstm.wasm','eng.traineddata.gz','pdf.min.mjs','pdf.worker.min.mjs','tesseract-license.txt','tesseract-core-license.txt','pdf-license.txt'].map(name=>'/reader/'+name));
+const readerCSP="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; worker-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'";
 const AUTH_MAX_BODY=32768;
 // Endpoints that send email or create accounts must pass a server-verified Turnstile challenge.
 const TURNSTILE_PATHS=new Set(['/api/auth/sign-up/email','/api/auth/request-password-reset','/api/auth/send-verification-email']);
@@ -79,6 +81,16 @@ export default {async fetch(request,env,ctx){
     if(url.pathname==='/sitemap.xml'&&['GET','HEAD'].includes(request.method)){
       const xmlOrigin=esc(origin);
       return new Response(request.method==='HEAD'?null:'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+INDEXABLE_PATHS.map(path=>'<url><loc>'+xmlOrigin+path+'</loc></url>').join('')+'</urlset>',{headers:{...security,'Content-Type':'application/xml; charset=utf-8'}});
+    }
+    if(readerFiles.has(url.pathname)&&['GET','HEAD'].includes(request.method)){
+      if(!env.READERS)return fail(503,'Local reader assets are unavailable.');
+      const asset=await env.READERS.fetch(new Request(origin+url.pathname,{method:request.method}));
+      const headers=new Headers(asset.headers);
+      for(const [k,v] of Object.entries(security))headers.set(k,v);
+      headers.set('Content-Security-Policy',readerCSP);
+      headers.set('X-Robots-Tag','noindex');
+      if(asset.ok)headers.set('Cache-Control','public, max-age=3600');
+      return new Response(asset.body,{status:asset.status,headers});
     }
     if(publicPaths.has(url.pathname)&&['GET','HEAD'].includes(request.method)){
       const response=await core.fetch(internal(request,'internal-public-assets'),env);
