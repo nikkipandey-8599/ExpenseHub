@@ -7,6 +7,7 @@ import {IDBFactory} from 'fake-indexeddb';
 import {validatePayload,empty} from '../shared/records.js';
 const source=readFileSync(new URL('../web/app.js',import.meta.url),'utf8');
 const deviceSource=readFileSync(new URL('../web/device.js',import.meta.url),'utf8');
+const smartSource=readFileSync(new URL('../web/smart.js',import.meta.url),'utf8');
 const backupSource=readFileSync(new URL('../web/backup-crypto.js',import.meta.url),'utf8');
 const sampleRecord={id:'existing-1',name:'Existing expense',amount:18,type:'expense',category:'Other',method:'Cash',date:'2026-12-16'};
 function make({db=new IDBFactory(),clouds=new Map(),account='alice',guest=false}={}){
@@ -26,7 +27,7 @@ function make({db=new IDBFactory(),clouds=new Map(),account='alice',guest=false}
     }
     return {ok:true,json:async()=>JSON.parse(JSON.stringify(row))}
   }};
-  vm.createContext(ctx);vm.runInContext(deviceSource,ctx);vm.runInContext(backupSource,ctx);
+  vm.createContext(ctx);vm.runInContext(deviceSource,ctx);vm.runInContext(backupSource,ctx);vm.runInContext(smartSource,ctx);
   vm.runInContext(source.replace("go(location.hash.slice(1)||'overview');loadAccount();","go(location.hash.slice(1)||'overview');"),ctx);
   return {run:code=>vm.runInContext(code,ctx),storage,els,calls,clouds,offline:()=>offline=true,online:()=>offline=false,changeAccount:k=>account=k};
 }
@@ -126,7 +127,7 @@ test('allowance balance label is grounded in recorded income and all expenses',a
 test('oversized cloud writes are blocked locally before network transmission',async()=>{
  const {run,calls}=make();await run('loadAccount()');
  const before=calls.length;
- await assert.rejects(run("cloudCall('PUT',0,{text:'₹'.repeat(180000)})"),/cloud sync limit/);
+ await assert.rejects(run("cloudCall('PUT',0,{text:'₹'.repeat(610000)})"),/cloud sync limit/);
  assert.equal(calls.length,before);
 });
 
@@ -232,4 +233,19 @@ test('custom expense category created through Other is retained, totals and CSV 
 test('chart selections expose exact amounts through accessible controls and install UI is available',async()=>{
  const a=make({guest:true});await a.run('loadAccount()');a.run('demo()');await settled(a.run);
  assert.match(a.run('chart()'),/aria-pressed="false"/);assert.match(a.run('chart()'),/Income ₹13,500 · Expenses ₹4,259/);assert.match(a.run('breakdown()'),/₹1,200 · 28.2%/);assert.match(a.run('workspaceBar()'),/Install app/);await a.run('requestInstall()');assert.match(a.els['#modal-content'].innerHTML,/Add to Home Screen/);
+});
+
+test('smart views render in guest mode and do not send any financial network calls',async()=>{
+ const {run,calls}=make({guest:true});await run('loadAccount()');
+ run('month="2026-12";data.transactions=[{id:"x",name:"Cafe",date:"2026-12-19",amount:350,type:"expense",category:"Food & Drinks",method:"UPI",walletId:"general"}];calendarDay="2026-12-19";');
+ assert.match(run('overview()'),/Scan a payment/);assert.match(run('calendarPage()'),/Cafe/);assert.match(run('calendarPage()'),/₹350/);
+ assert.match(run('splitsPage()'),/No shared bills/);assert.match(run('weeklyCard()'),/weekly recap/i);
+ assert.equal(calls.length,0);
+});
+test('split settlement is device-scoped, persists and leaves financial totals untouched',async()=>{
+ const {run,calls}=make({guest:true});await run('loadAccount()');
+ run('data.splits=[{id:"bill",name:"Dinner",date:"2026-12-19",total:100,direction:"receivable",shares:[{id:"a",name:"<b>A</b>",amount:40,settled:false}]}];update("Split saved")');await settled(run);
+ assert.match(run('splitsPage()'),/&lt;b&gt;A&lt;\/b&gt;/);assert.equal(run('total("expense")'),0);
+ run('smartAction("split-settle",{dataset:{id:"bill",share:"a"}})');await settled(run);await run('loadAccount()');
+ assert.equal(run('data.splits[0].shares[0].settled'),true);assert.equal(run('total("expense")'),0);assert.equal(calls.length,0);
 });

@@ -1,13 +1,13 @@
-# ExpenseHub v3.7.1 production release checklist
+# ExpenseHub v3.8.0 production release checklist
 
 ## Before deploying
 - [ ] Before upgrading, sign in to all accounts containing financial records and export JSON backups. Keep backups off GitHub.
-- [ ] Keep existing D1 database UUID in wrangler.toml and existing Worker secrets; apply both new migrations (0002 and 0003) before deployment.
+- [ ] Keep existing D1 database UUID in wrangler.toml and existing Worker secrets; ensure migrations 0002 and 0003 were applied. No new migration in 3.8.0.
 - [ ] Run npm ci, npm test, npm run check:bundle, npm audit; investigate reported problems before deployment.
 - [ ] Verify billing plan (Workers Free if you want no metered overage) and usage across the whole Cloudflare account; check D1 per-database and account limits. [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/) · [D1 limits](https://developers.cloudflare.com/d1/platform/limits/) · [Workers limits](https://developers.cloudflare.com/workers/platform/limits/).
 - [ ] Review actual support contact, retention and verification policies; privacy/terms are drafts to be reviewed by the operator. Confirm Google testing/public audience and Resend verified sender. Keep public signups limited until verified.
 
-## Smoke tests on the actual hosted v3.7.1
+## Smoke tests on the actual hosted v3.8.0
 - [ ] Follow the [guest, offline and workspace release checks](guest-release.md). Only the guest shell is cached, not account routes or financial API responses.
 - [ ] Signed-out root redirects to /welcome; public landing, sitemap, robots, privacy and terms work. Private dashboard requires sign-in.
 - [ ] Sign up with a new email, verify receipt, sign in, request password reset, sign in using new password, sign out. Test Google OAuth using a permitted Google account.
@@ -35,7 +35,7 @@
 
 ## Responsive UI and fonts
 - [ ] At 320, 360, 390, 430 and 768 CSS pixel widths, confirm no document-level horizontal scrolling, a compact landing header, visible guest CTA, and equal-width side-by-side example income and expense cards. Verify menu keyboard/touch access, all navigation links, login, review form, dashboard month selector, quick entry, transaction table scrolling and edit controls.
-- [ ] Check that DM Sans is loaded from the ExpenseHub origin and renders the rupee symbol. After the new guest service worker activates, revisit guest mode offline and confirm fonts and transaction entry remain available.
+- [ ] Check that DM Sans and Manrope are loaded from the ExpenseHub origin and renders the rupee symbol. After the new guest service worker activates, revisit guest mode offline and confirm fonts and transaction entry remain available.
 
 ## Quick entry and reviews
 - [ ] In guest mode and signed-in mode, record a small UPI or cash expense using overview quick entry, confirm the active wallet and correct date, and check totals after reload. Simulate a failed save and confirm the draft remains.
@@ -67,3 +67,10 @@ This is a staged source upgrade, not a certification of production readiness or 
 - [ ] Use a verified throwaway account. Request a reset once, confirm Resend reports delivery, click the emailed link, set a new password, verify the old password and session no longer work, and confirm that the reset link cannot reset again.
 - [ ] Verify retry countdown after HTTP 429, retry after a failed Turnstile challenge, and do not disable CAPTCHA or rate limits.
 - [ ] If the email never arrives, inspect Resend Emails and Domains and run `npx wrangler tail` while testing once. The Worker logs only sanitized provider rejection status or an unavailable message; never share email links, tokens, keys or request bodies.
+
+
+## Smart tracking smoke checks (3.8.0)
+- [ ] Verify `READERS` assets binding is present after build/deploy. From a guest workspace, scan a fabricated English payment screenshot and verify no external OCR calls or raw-file uploads; confirm amount, wallet and editable categories. Test a supported text PDF with debit/credit and an ambiguous row, duplicate detection, canceled import, and invalid/password-protected PDF errors. Confirm unsupported formats never silently create data.
+- [ ] Record and settle a sample split; confirm wallet balances and income/expenses do not change. Export JSON, restore in a test workspace, and verify shares and settlements.
+- [ ] Test calendar across month boundaries, weekly recap, upcoming overdue items, touch and keyboard navigation, dark theme and reduced motion. Check the actual mobile and desktop layouts.
+- [ ] Close old guest app tabs / installed windows before testing after deploy. Verify guest manual entry offline; reader downloads may require connectivity. No new migration is required for an existing 3.7.1 deployment.
